@@ -25,7 +25,7 @@ const createItemData = memoize((data, columns, rowKey) => ({
 class CellWithTitle extends Component {
   elRef = React.createRef();
 
-  setTitle() {
+  setTitle = () => {
     let { value } = this.props;
     let el = this.elRef.current;
 
@@ -33,25 +33,27 @@ class CellWithTitle extends Component {
       let parentEl = el.parentNode;
       if (parentEl) {
         if (parentEl.scrollWidth > parentEl.offsetWidth) {
-          el.title = value;
-        } else {
+          el.title = value == null ? "" : String(value);
+        } else if (el.title) {
           el.title = "";
         }
       }
     }
-  }
+  };
 
-  componentDidMount() {
-    this.setTitle();
-  }
-
-  componentDidUpdate() {
-    this.setTitle();
+  componentDidUpdate(prevProps) {
+    if (prevProps.value !== this.props.value && this.elRef.current?.title) {
+      this.elRef.current.title = "";
+    }
   }
 
   render() {
     let { value } = this.props;
-    return <span ref={this.elRef}>{value}</span>;
+    return (
+      <span ref={this.elRef} onMouseEnter={this.setTitle}>
+        {value}
+      </span>
+    );
   }
 }
 
