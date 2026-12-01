@@ -264,21 +264,54 @@ class EditableTable extends React.Component {
     }
   };
 
+  // 待提交的同步数据快照：applyEditValues/modifyData 调用 setState 后、React 尚未提交前，
+  // 供同 tick 的同步读取（如 editSave/completeEdit 中紧随 getModifiedData 的 validateAll）拿到最新行数据。
+  // 以 base 引用门控：state.data / state.flatData 一旦变更（本次 setState 提交或外部 props 更新）即自动失效
+  _pendingData = null;
+  _pendingFlatData = null;
+
+  getLatestData = () => {
+    const stateData = this.state.data;
+    if (this._pendingData && this._pendingData.base === stateData) {
+      return this._pendingData.next;
+    }
+    return stateData;
+  };
+
+  getLatestFlatData = () => {
+    let flatData = this.state.flatData;
+    if (this._pendingFlatData && this._pendingFlatData.base === flatData) {
+      flatData = this._pendingFlatData.next;
+    }
+    const overlay = this.editValuesSignal.get();
+    if (!overlay || Object.keys(overlay).length === 0) {
+      return flatData;
+    }
+    const rowKey = this.state.rowKey;
+    return flatData.map(r => {
+      if (!r || typeof r !== "object") return r;
+      const ov = overlay[r[rowKey]];
+      return ov ? Object.assign({}, r, ov) : r;
+    });
+  };
+
   /**
    * 覆盖层应用回数据(不可变替换，复用 replaceRowsInData)：
    * 在保存/退出编辑时调用——高频输入走 signal 覆盖层，低频落盘走这里。
    * 返回应用后的数据(同步可读)
    */
   applyEditValues = () => {
+    const currentData = this.getLatestData();
     const overlay = this.editValuesSignal.get();
     if (Object.keys(overlay).length === 0) {
-      return this.state.data;
+      return currentData;
     }
     const rowKey = this.state.rowKey;
     const flat = {};
-    treeFilter(this.state.data, d => {
-      flat[d[rowKey]] = d;
-      return true;
+    treeToFlatten(currentData).list.forEach(d => {
+      if (d && typeof d === "object") {
+        flat[d[rowKey]] = d;
+      }
     });
     const replacedMap = {};
     for (const key in overlay) {
@@ -287,14 +320,17 @@ class EditableTable extends React.Component {
         replacedMap[key] = Object.assign({}, orig, overlay[key]);
       }
     }
-    const data = replaceRowsInData(this.state.data, replacedMap, rowKey);
+    const data = replaceRowsInData(currentData, replacedMap, rowKey);
+    const flatData = treeToFlatten(data).list;
     this.insertedData = this.insertedData.map(row => {
       const values = overlay[row[rowKey]];
       return values ? Object.assign({}, row, values) : row;
     });
     this.nextData = data.slice();
+    this._pendingData = { base: this.state.data, next: data };
+    this._pendingFlatData = { base: this.state.flatData, next: flatData };
     this.editValuesSignal.set({});
-    this.setState({ data: data });
+    this.setState({ data: data, flatData: flatData });
     return data;
   };
 
@@ -947,10 +983,10 @@ class EditableTable extends React.Component {
   //验证当前编辑状态中的数据行
   validateAll = async () => {
     let bl = true;
-    let { editKeys, isEditAll, flatData } = this.state;
+    let { editKeys, isEditAll } = this.state;
     let { rowKey, validateNoEditting } = this.props;
 
-    let allData = flatData;
+    let allData = this.getLatestFlatData();
 
     let arr = [];
 
@@ -971,9 +1007,7 @@ class EditableTable extends React.Component {
   //验证当前所有数据，包括非编辑状态的数据
   validateData = async () => {
     let bl = true;
-    let { flatData } = this.state;
-
-    let arr = flatData;
+    let arr = this.getLatestFlatData();
 
     bl = await this.validateAsync(arr);
     this.call_onValidate(bl);
@@ -1265,6 +1299,7 @@ class EditableTable extends React.Component {
   endEdit = callback => {
     // 编辑值覆盖层落盘(不可变替换+清空overlay)，返回同步可读的新数据
     let savedData = this.applyEditValues();
+    let savedFlatData = treeToFlatten(savedData).list;
 
     let arr = [].concat(this.changedRows);
 
@@ -1276,6 +1311,8 @@ class EditableTable extends React.Component {
     this.deletedData = [];
     this.insertedData = [];
     this.nextData = [];
+    this._pendingData = null;
+    this._pendingFlatData = null;
 
     // 清空校验版本 map：行删除/编辑会话结束后条目不再增长(防长会话内存累积)
     this.validationSignal.set({});
@@ -1288,6 +1325,7 @@ class EditableTable extends React.Component {
       isEditing: false,
       editKeys: [],
       data: savedData,
+      flatData: savedFlatData,
       // savedData 为不可变替换产物(replaceRowsInData 全新行对象)，直接引用
       sourceData: savedData
     };
@@ -1305,21 +1343,28 @@ class EditableTable extends React.Component {
   };
 
   commitEdit = callback => {
+    let savedData = this.applyEditValues();
+    let savedFlatData = treeToFlatten(savedData).list;
+
     this.changedRows = [];
     this.rowsAttribute = [];
     this.editType = "";
     this.deletedData = [];
     this.insertedData = [];
     this.nextData = [];
+    this._pendingData = null;
+    this._pendingFlatData = null;
 
     let nextState = {
+      data: savedData,
+      flatData: savedFlatData,
       // 引用固定化：后续数据修改均为不可变替换(新数组引用)，不会污染此基线
-      sourceData: this.state.data
+      sourceData: savedData
     };
 
     if (typeof callback === "function") {
       this.setState(nextState, () => {
-        callback(this.state.data);
+        callback(savedData);
       });
     } else {
       this.setState(nextState);
@@ -1330,6 +1375,8 @@ class EditableTable extends React.Component {
     //取消编辑：丢弃未保存的编辑值覆盖层(随sourceData回滚)，清空校验版本
     this.editValuesSignal.set({});
     this.validationSignal.set({});
+    this._pendingData = null;
+    this._pendingFlatData = null;
 
     let nextState = {
       editSaveLoading: false,
@@ -1402,8 +1449,16 @@ class EditableTable extends React.Component {
       deletedDataKeyMap[k] = true;
     }
 
-    //新增的但值为空的数据
-    let { emptyDataMap } = this.filterEmptyData(this.insertedData);
+    //新增的但值为空的数据(若覆盖层尚有未落盘输入，先合并再判空)
+    const overlay = this.editValuesSignal.get();
+    let insertedForCheck = this.insertedData;
+    if (overlay && Object.keys(overlay).length > 0) {
+      insertedForCheck = this.insertedData.map(r => {
+        const ov = r && overlay[r[rowKey]];
+        return ov ? Object.assign({}, r, ov) : r;
+      });
+    }
+    let { emptyDataMap } = this.filterEmptyData(insertedForCheck);
     //排除掉删除的数据、新增数据中的空数据
     let data = arr.filter(d => {
       let bl = true;
@@ -1423,6 +1478,14 @@ class EditableTable extends React.Component {
     //排除掉删除的数据
     let deletedData = this.deletedData;
     let { rowKey } = this.state;
+
+    const overlay = this.editValuesSignal.get();
+    if (overlay && Object.keys(overlay).length > 0) {
+      arr = arr.map(r => {
+        const ov = r && overlay[r[rowKey]];
+        return ov ? Object.assign({}, r, ov) : r;
+      });
+    }
 
     //删除的数据行key
     let deletedDataKeyMap = {};
@@ -2802,7 +2865,7 @@ class EditableTable extends React.Component {
   };
 
   modifyData = (rows = [], silent = false, callback) => {
-    let { data } = this.state;
+    let data = this.getLatestData();
 
     let insertedData = this.insertedData;
 
@@ -2871,7 +2934,10 @@ class EditableTable extends React.Component {
       // state.data 不可变替换被编辑的行（平表数组/树形结构均支持），
       // setState 触发渲染闭环：编辑行引用变化 → 仅该行重渲（其余行命中行级memo）
       data = replaceRowsInData(data, replacedRowsMap, rowKey);
-      this.setState({ data: data });
+      const nextFlatData = treeToFlatten(data).list;
+      this._pendingData = { base: this.state.data, next: data };
+      this._pendingFlatData = { base: this.state.flatData, next: nextFlatData };
+      this.setState({ data: data, flatData: nextFlatData });
     }
 
     this.nextData = data.slice();
@@ -2955,9 +3021,9 @@ class EditableTable extends React.Component {
     fn,
     { startIndex = 0, startRowKey = "", focused = true, notFoundClear = false, source } = {}
   ) => {
-    let { flatData, rowKey, focusedRowIndex } = this.state;
+    let { rowKey, focusedRowIndex } = this.state;
 
-    let data = flatData;
+    let data = this.getLatestFlatData();
 
     if (source instanceof Array) {
       data = source;
@@ -3088,6 +3154,15 @@ class EditableTable extends React.Component {
   }
 
   componentDidUpdate() {
+    if (this._pendingData && this._pendingData.base !== this.state.data) {
+      this._pendingData = null;
+    }
+    if (
+      this._pendingFlatData &&
+      this._pendingFlatData.base !== this.state.flatData
+    ) {
+      this._pendingFlatData = null;
+    }
     this.syncEditSignals();
   }
 
