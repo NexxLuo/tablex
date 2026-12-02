@@ -5,6 +5,7 @@ import cloneDeep from "lodash/cloneDeep";
 import merge from "lodash/merge";
 import Table from "./Table";
 import { createSignal, useSelector } from "react-base-datagrid/lib/signal";
+import EditStore from "./editStore";
 import Editor from "./components/Editor";
 import Validator from "./components/Validator";
 import {
@@ -51,67 +52,57 @@ function columnsHaveEditingVisible(columns) {
 }
 
 /**
- * 不可变替换数据中的指定行(平表数组/树形结构均支持)
- * @param {Array} data 数据(树或平表)
- * @param {Object} replacedRowsMap { [rowKey]: 新行对象 }
- * @param {String} rowKey
- * @returns {Array} 新数据结构(未被替换的路径保持原引用)
+ * 判断进入表格时是否应对 props.data 做隔离拷贝(保护原始数据源不被编辑污染)：
+ * - 内置工具栏编辑(editTools 非空，且非 editAll / editorNoBorder / dataControled)：true；
+ * - dataControled=true：false（受控模式通过 EditStore 写时按行浅拷贝隔离，不做全表深拷贝）；
+ * - editAll / editorNoBorder / 无 editTools 且非 dataControled：false（共享行引用，兼容外部 row.xxx=yyy 直改与直读 dataSource）。
  */
-function replaceRowsInData(data, replacedRowsMap, rowKey) {
-  const walk = rows => {
-    let changed = false;
-    const next = rows.map(r => {
-      if (!r || typeof r !== "object") return r;
-      const rep = replacedRowsMap[r[rowKey]];
-      const hasChildren = r.children instanceof Array && r.children.length > 0;
-      // 递归替换子级(树形)
-      const nextChildren = hasChildren ? walk(r.children) : r.children;
-      const childrenChanged = hasChildren && nextChildren !== r.children;
-      if (rep || childrenChanged) {
-        changed = true;
-        // rep 为完整新行(复制自原行，children为原引用)；
-        // 树形路径上需使用替换后的 children
-        return rep
-          ? hasChildren
-            ? Object.assign({}, rep, { children: nextChildren })
-            : rep
-          : Object.assign({}, r, { children: nextChildren });
-      }
-      return r;
-    });
-    return changed ? next : rows;
-  };
-  return walk(data);
+function shouldClonePropsData(props) {
+  if (props.editable !== true) return false;
+  const editTools = props.editTools || [];
+  if (!(editTools instanceof Array) || editTools.length === 0) {
+    return false;
+  }
+  if (
+    props.editAll === true ||
+    props.editorNoBorder === true ||
+    props.dataControled === true
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /**
- * 编辑器单元格：订阅编辑值覆盖层(editValuesSignal)。
- * 输入 → setEditValue → signal.set → 仅本组件重渲(单cell级更新，
- * 不经过行级memo与数据路径全量重算)——大数据量下输入不卡顿的关键
+ * 编辑器单元格：订阅 EditStore 的本行版本号(rowVersionSignal[rowKey])。
+ * 输入 → setEditValue → EditStore.writeValues → rowVersionSignal.set →
+ * 仅本行重渲(不经过整表 setState 与其余行重算)，同时保证同行内依赖其他字段的条件编辑器
+ * (如根据 row.type 切换 Select/Input)与只读计算列实时联动。
+ * 非受控态直接透传真实工作行引用(兼容 editor 内 row.xxx=yyy)；
+ * 受控态(dataControled)透传写时拷贝草稿行(绝不污染原始 props.data)。
  */
 function EditorCell({ grid, value, row, index, column }) {
   const rowKeyField = grid.state.rowKey;
   const key = row[rowKeyField];
-  // selector 化订阅：只订阅本格子的覆盖值(原始值比较)，
-  // 其他格子的输入不触发本组件重渲
-  const cellValue = useSelector(
-    grid.editValuesSignal,
-    overlay => {
-      const rowOverlay = overlay[key];
-      return rowOverlay ? rowOverlay[column.dataIndex] : undefined;
-    }
-  );
-  // 覆盖值优先，未覆盖取行原值
-  const currentValue = cellValue !== undefined ? cellValue : value;
+  // 订阅本行版本号(兜底保证即使下游 datagrid 未升级 rowVersionSignal，同行所有编辑器仍能联动重渲)
+  useSelector(grid.editStore.rowVersionSignal, versions => versions[key] || 0);
 
-  let { valid, msg } = grid.getValidate(row, column.dataIndex) || {};
+  const effectiveRow = grid.editStore.getEffectiveRow(row) || row;
+  const currentValue =
+    column.dataIndex != null &&
+    effectiveRow &&
+    column.dataIndex in effectiveRow
+      ? effectiveRow[column.dataIndex]
+      : value;
+
+  let { valid, msg } = grid.getValidate(effectiveRow, column.dataIndex) || {};
 
   const rendered = column.editor(
     currentValue,
-    row,
+    effectiveRow,
     index,
     values => {
-      grid.setEditValue(values, row, index);
+      grid.setEditValue(values, effectiveRow, index);
     },
     ins => {},
     {
@@ -157,6 +148,9 @@ class EditableTable extends React.Component {
   constructor(props) {
     super(props);
 
+    this.editStore = new EditStore(props.rowKey);
+    this._syncedPropsDataVersion = 0;
+
     this.state = {
       rowKey: props.rowKey,
       prevProps: {},
@@ -164,10 +158,9 @@ class EditableTable extends React.Component {
       columns: [],
       columnList: [],
       data: [],
-      flatData: [],
       sourceData: [],
       rawData: [],
-      changedRows: [],
+      _propsDataVersion: 0,
       isEditAll: false,
       isAdding: false,
       isAddingRange: false,
@@ -187,6 +180,43 @@ class EditableTable extends React.Component {
     };
   }
 
+  // 向后兼容历史内部字段读取（统一代理到 EditStore 单一事实源，消除多副本漂移）
+  get changedRows() {
+    return this.editStore.getChangedRows({ ignoreEmptyRow: false });
+  }
+  set changedRows(val) {
+    if (Array.isArray(val) && val.length === 0) {
+      this.editStore.changedKeys.clear();
+    }
+  }
+
+  get insertedData() {
+    return this.editStore.getInsertedRows();
+  }
+  set insertedData(val) {
+    if (Array.isArray(val) && val.length === 0) {
+      this.editStore.insertedKeys.clear();
+    }
+  }
+
+  get deletedData() {
+    return this.editStore.getDeletedRows();
+  }
+  set deletedData(val) {
+    if (Array.isArray(val) && val.length === 0) {
+      this.editStore.deletedRows.clear();
+    }
+  }
+
+  get nextData() {
+    return this.editStore.data;
+  }
+  set nextData(val) {
+    if (Array.isArray(val) && val.length > 0) {
+      this.editStore.syncData(val, this.state.rowKey);
+    }
+  }
+
   rowsAttribute = [];
 
   isEditing = () => {
@@ -197,15 +227,8 @@ class EditableTable extends React.Component {
   // 取代此前"__editing key后缀强制重挂载"的机制
   editStateSignal = createSignal({ editKeys: [], editAll: false });
 
-  // 编辑值 signal(覆盖层 { [rowKey]: { [dataIndex]: value } })：
-  // 输入 onChange 只写入覆盖层并通知订阅的编辑器cell重渲(单cell级更新)，
-  // 不触发 setState/数据路径全量重算(cloneData+treeToFlatten)——
-  // 这是大数据量下编辑输入卡顿的根因。覆盖层在保存/退出时统一应用回数据(applyEditValues)
-  editValuesSignal = createSignal({});
-
   // 校验版本 signal({ [rowKey]: version })：校验结果(setRowAttr的validation)变化时
-  // bump 本行版本，订阅行重渲后经 getValidate 实时读取新校验结果——
-  // 修复"即时校验(validateTrigger=onChange)显示不更新"(编辑值signal化引入的回归)
+  // bump 本行版本，订阅行重渲后经 getValidate 实时读取新校验结果
   validationSignal = createSignal({});
 
   // 焦点行 signal：行焦点高亮(focusedRowKeys)与选中高亮同构，
@@ -213,125 +236,51 @@ class EditableTable extends React.Component {
   focusedRowKeysSignal = createSignal([]);
 
   /**
-   * 编辑器输入：写入值覆盖层 + changedRows记录 + onChange即时校验。
-   * 替代输入路径的 editChange→modifyData(全量数据重算)，协议与 editChange 兼容
-   * (values 支持 { [dataIndex]: value } 对象与行对象数组两种形式)
+   * 仅当 gDSFP 因外部 props.data 变化推进了 _propsDataVersion 时，
+   * 将新的基线数据同步给 EditStore，避免内部未提交的 setState 反冲覆盖最新工作数据。
    */
-  setEditValue = (values, row, index) => {
-    const rowKeyField = this.state.rowKey;
-    const overlay = this.editValuesSignal.get();
-    let next = overlay;
-    let rowsMap = {};
-
-    if (values instanceof Array) {
-      next = Object.assign({}, overlay);
-      values.forEach(r => {
-        const k = r[rowKeyField];
-        if (k != null) {
-          next[k] = Object.assign({}, next[k], r);
-        }
+  syncStoreFromState() {
+    if (this._syncedPropsDataVersion !== this.state._propsDataVersion) {
+      this._syncedPropsDataVersion = this.state._propsDataVersion;
+      this.editStore.syncData(this.state.data, this.state.rowKey, {
+        clearStaleDrafts: this.state.dataControled === true
       });
-      // 数组协议：changedRows 需要合成行(原行+累计覆盖)
-      const flat = {};
-      treeFilter(this.state.data, d => {
-        flat[d[rowKeyField]] = d;
-        return true;
-      });
-      for (const k in next) {
-        const orig = flat[k];
-        if (orig && overlay[k] !== next[k] && !rowsMap[k]) {
-          rowsMap[k] = Object.assign({}, orig, next[k]);
-        }
-      }
-    } else {
-      const k = row[rowKeyField];
-      next = Object.assign({}, overlay);
-      next[k] = Object.assign({}, overlay[k], values);
-      rowsMap[k] = Object.assign({}, row, next[k]);
+    } else if (this.editStore.rowKey !== this.state.rowKey) {
+      this.editStore.rowKey = this.state.rowKey;
     }
+  }
 
-    this.editValuesSignal.set(next);
-    this.addToChanged(rowsMap);
-
-    // validateTrigger=onChange 即时校验(与原 editChange 行为一致)
-    if (this.props.validateTrigger === "onChange") {
-      const modifiedData = [];
-      for (const k in rowsMap) {
-        modifiedData.push(rowsMap[k]);
-      }
-      this.validateRows(modifiedData);
-      this.updateComponent();
+  /**
+   * 模式 1（shouldClone=true）连续二次编辑隔离：
+   * 首次保存后 data === sourceData，仅在再次进入编辑态时按需深拷贝一次，
+   * 保证二次编辑（含外部 row.xxx=yyy 直改）点取消仍可 100% 回滚。
+   */
+  ensureEditableWorkingCopy = () => {
+    if (
+      shouldClonePropsData(this.props) &&
+      this.editStore.data === this.state.sourceData
+    ) {
+      const cloned = cloneData(this.editStore.data);
+      this.editStore.syncData(cloned, this.state.rowKey);
+      return cloned;
     }
-  };
-
-  // 待提交的同步数据快照：applyEditValues/modifyData 调用 setState 后、React 尚未提交前，
-  // 供同 tick 的同步读取（如 editSave/completeEdit 中紧随 getModifiedData 的 validateAll）拿到最新行数据。
-  // 以 base 引用门控：state.data / state.flatData 一旦变更（本次 setState 提交或外部 props 更新）即自动失效
-  _pendingData = null;
-  _pendingFlatData = null;
-
-  getLatestData = () => {
-    const stateData = this.state.data;
-    if (this._pendingData && this._pendingData.base === stateData) {
-      return this._pendingData.next;
-    }
-    return stateData;
-  };
-
-  getLatestFlatData = () => {
-    let flatData = this.state.flatData;
-    if (this._pendingFlatData && this._pendingFlatData.base === flatData) {
-      flatData = this._pendingFlatData.next;
-    }
-    const overlay = this.editValuesSignal.get();
-    if (!overlay || Object.keys(overlay).length === 0) {
-      return flatData;
-    }
-    const rowKey = this.state.rowKey;
-    return flatData.map(r => {
-      if (!r || typeof r !== "object") return r;
-      const ov = overlay[r[rowKey]];
-      return ov ? Object.assign({}, r, ov) : r;
-    });
+    return null;
   };
 
   /**
-   * 覆盖层应用回数据(不可变替换，复用 replaceRowsInData)：
-   * 在保存/退出编辑时调用——高频输入走 signal 覆盖层，低频落盘走这里。
-   * 返回应用后的数据(同步可读)
+   * 编辑器输入：统一委托 EditStore.writeValues 写入（按 dataControled 分流原地更新/写时拷贝），
+   * 仅通过 rowVersionSignal 精准重渲受影响行，不触发整表 setState。
    */
-  applyEditValues = () => {
-    const currentData = this.getLatestData();
-    const overlay = this.editValuesSignal.get();
-    if (Object.keys(overlay).length === 0) {
-      return currentData;
-    }
-    const rowKey = this.state.rowKey;
-    const flat = {};
-    treeToFlatten(currentData).list.forEach(d => {
-      if (d && typeof d === "object") {
-        flat[d[rowKey]] = d;
-      }
+  setEditValue = (values, row, index) => {
+    this.syncStoreFromState();
+    const modifiedData = this.editStore.writeValues(values, row, {
+      dataControled: this.state.dataControled === true
     });
-    const replacedMap = {};
-    for (const key in overlay) {
-      const orig = flat[key];
-      if (orig) {
-        replacedMap[key] = Object.assign({}, orig, overlay[key]);
-      }
+
+    // validateTrigger=onChange 即时校验（setRowAttr 内已 bump validationSignal 精准刷新该行）
+    if (this.props.validateTrigger === "onChange" && modifiedData.length > 0) {
+      this.validateRows(modifiedData);
     }
-    const data = replaceRowsInData(currentData, replacedMap, rowKey);
-    const flatData = treeToFlatten(data).list;
-    this.insertedData = this.insertedData.map(row => {
-      const values = overlay[row[rowKey]];
-      return values ? Object.assign({}, row, values) : row;
-    });
-    this.nextData = data.slice();
-    this._pendingData = { base: this.state.data, next: data };
-    this._pendingFlatData = { base: this.state.flatData, next: flatData };
-    this.editValuesSignal.set({});
-    this.setState({ data: data, flatData: flatData });
-    return data;
   };
 
   // signal 兜底同步：didMount 必须同步(受控editKeys/editAll的初次设置发生在
@@ -348,13 +297,18 @@ class EditableTable extends React.Component {
       editKeys: this.state.editKeys || [],
       editAll: this.state.isEditAll === true
     };
-    // 编辑态退出(受控editAll/editKeys切换不经过endEdit)：应用未落盘的编辑值覆盖层。
-    // 内部endEdit路径已先行apply(overlay为空，此处幂等)
+    // 编辑态退出(受控editAll/editKeys切换不经过endEdit)：
+    // 若受控态还有草稿或非受控态有未刷新缓存的修改，落盘并清空会话
     const wasEditing =
       prev.editKeys.length > 0 || prev.editAll === true;
     const isEditing = next.editKeys.length > 0 || next.editAll === true;
     if (wasEditing && !isEditing) {
-      this.applyEditValues();
+      if (this.editStore.drafts.size > 0 || this.editStore.changedKeys.size > 0) {
+        const savedData = this.editStore.commit({
+          dataControled: this.state.dataControled === true
+        });
+        this.setState({ data: savedData });
+      }
     }
     if (prev.editKeys !== next.editKeys || prev.editAll !== next.editAll) {
       this.editStateSignal.set(next);
@@ -461,36 +415,16 @@ class EditableTable extends React.Component {
         }
       }
 
-      nextState.changedRows = [];
-
       let data = nextProps.data || nextProps.dataSource || [];
       let _data = data;
 
-      let shouldClone = false;
-      if (nextProps.editable === true) {
-        let editTools = nextProps.editTools || [];
-        if (editTools instanceof Array) {
-          if (editTools.length > 0) {
-            shouldClone = true;
-          } else {
-            shouldClone = false;
-          }
-
-          if (
-            nextProps.editAll === true ||
-            nextProps.editorNoBorder === true ||
-            nextProps.dataControled === true
-          ) {
-            shouldClone = false;
-          }
-        }
-      }
+      let shouldClone = shouldClonePropsData(nextProps);
 
       if (shouldClone) {
         _data = cloneData(data);
       }
 
-      //perfCache显式开启时，数据引用未变化且逐行引用一致则跳过treeToFlatten与cloneData(JSON深拷贝)。
+      //perfCache显式开启时，数据引用未变化且逐行引用一致则跳过cloneData(JSON深拷贝)。
       //受控模式下旧版每次渲染都会对全量数据做cloneData深拷贝，是大数据量下的主要性能瓶颈。
       //行级引用比较(O(n)指针比较，行对象替换/新增/删除/重排均可检测)替代旧版内容指纹
       //(O(n×列)字符串构建，实测5万行时单次重渲11ms+，高于其避免的深拷贝，得不偿失)。
@@ -514,12 +448,10 @@ class EditableTable extends React.Component {
         }
         nextState.rawData = data;
         nextState.rawRows = data;
-        nextState.flatData = treeToFlatten(_data).list;
         nextState.data = nextData;
-        // 延迟快照：直接引用原始数据(reset 回滚时才 cloneData 一次)，
+        nextState._propsDataVersion = (prevState._propsDataVersion || 0) + 1;
+        // 延迟快照：直接引用原始数据(reset 回滚或二次编辑时才 cloneData 一次)，
         // 消除旧版每次数据变化的全量 JSON 深拷贝(5万行数百ms)。
-        // 语义差异：调用方原地修改行对象(引用不变)时 sourceData 随之可见——
-        // 该场景应保持perfCache默认关闭(行级引用比较无法感知)，属已声明限制
         nextState.sourceData = data;
       }
 
@@ -597,44 +529,8 @@ class EditableTable extends React.Component {
 
   isMouseFocus = false;
 
-  changedRows = [];
-  addToChanged = rowsMap => {
-    let rowKey = this.props.rowKey;
-    let nextChangedRows = this.changedRows.slice();
-
-    let changedRowsKeyMap = {};
-    nextChangedRows.forEach(d => {
-      changedRowsKeyMap[d[rowKey]] = d;
-    });
-
-    for (const key in rowsMap) {
-      let prev = changedRowsKeyMap[key];
-      if (prev) {
-        Object.assign(changedRowsKeyMap[key], rowsMap[key]);
-      } else {
-        nextChangedRows.push(rowsMap[key]);
-      }
-    }
-    this.changedRows = nextChangedRows;
-  };
-
   editChange = (data = {}, row) => {
-    let newValues = [];
-
-    if (data instanceof Array) {
-      newValues = data;
-    } else {
-      let r = Object.assign({}, row, data);
-      newValues = [r];
-    }
-
-    let modifiedData = this.modifyData(newValues, true);
-
-    // 当change时立即验证行
-    if (this.props.validateTrigger === "onChange") {
-      this.validateRows(modifiedData);
-      this.updateComponent();
-    }
+    this.setEditValue(data, row);
   };
 
   setRowAttr = (row, attr = {}) => {
@@ -710,6 +606,7 @@ class EditableTable extends React.Component {
 
   clearValidation = quiet => {
     this.rowsAttribute = [];
+    this.validationSignal.set({});
     if (quiet !== true) {
       this.forceUpdate();
     }
@@ -718,7 +615,11 @@ class EditableTable extends React.Component {
   //进行异步验证的promise
   validatorAsync = [];
 
-  validateRow = row => {
+  validateRow = rawRow => {
+    this.syncStoreFromState();
+    // 统一经 EditStore 还原当前有效行：即使外部（如行操作列按钮）传入旧 record 引用，
+    // 也能按 rowKey 校验到最新编辑/草稿值
+    let row = this.editStore.getEffectiveRow(rawRow) || rawRow;
     let { columnList: columns, columnOptions } = this.state;
 
     let bl = true;
@@ -982,11 +883,12 @@ class EditableTable extends React.Component {
 
   //验证当前编辑状态中的数据行
   validateAll = async () => {
+    this.syncStoreFromState();
     let bl = true;
     let { editKeys, isEditAll } = this.state;
     let { rowKey, validateNoEditting } = this.props;
 
-    let allData = this.getLatestFlatData();
+    let allData = this.editStore.getFlatRows();
 
     let arr = [];
 
@@ -1006,8 +908,9 @@ class EditableTable extends React.Component {
 
   //验证当前所有数据，包括非编辑状态的数据
   validateData = async () => {
+    this.syncStoreFromState();
     let bl = true;
-    let arr = this.getLatestFlatData();
+    let arr = this.editStore.getFlatRows();
 
     bl = await this.validateAsync(arr);
     this.call_onValidate(bl);
@@ -1243,14 +1146,25 @@ class EditableTable extends React.Component {
         if (columnIsEditing && hasEditor && !row.__isGroupedHeadRow) {
           return this.renderEditor(value, row, index, d);
         } else {
+          const effectiveRow = this.editStore.getEffectiveRow(row) || row;
+          const effectiveValue =
+            d.dataIndex != null && effectiveRow && d.dataIndex in effectiveRow
+              ? effectiveRow[d.dataIndex]
+              : value;
 
-          let el = value;
-          let rowAttr = this.getValidate(row, d.key);
+          let el = effectiveValue;
+          let rowAttr = this.getValidate(effectiveRow, d.key);
           if (typeof rowAttr.valid === "boolean") {
-            el = this.renderValidator(value, row, index, d.key, renderFn);
+            el = this.renderValidator(
+              effectiveValue,
+              effectiveRow,
+              index,
+              d.key,
+              renderFn
+            );
           } else {
             if (typeof renderFn === "function") {
-              el = renderFn(value, row, index, extra);
+              el = renderFn(effectiveValue, effectiveRow, index, extra);
             }
           }
 
@@ -1293,26 +1207,29 @@ class EditableTable extends React.Component {
   };
 
   editAll = () => {
-    this.setState({ isEditAll: true, isEditing: true, editKeys: [] });
+    this.syncStoreFromState();
+    const cloned = this.ensureEditableWorkingCopy();
+    const nextState = { isEditAll: true, isEditing: true, editKeys: [] };
+    if (cloned) {
+      nextState.data = cloned;
+    }
+    this.setState(nextState);
   };
 
-  endEdit = callback => {
-    // 编辑值覆盖层落盘(不可变替换+清空overlay)，返回同步可读的新数据
-    let savedData = this.applyEditValues();
-    let savedFlatData = treeToFlatten(savedData).list;
-
-    let arr = [].concat(this.changedRows);
+  endEdit = (callback, finalData = null) => {
+    this.syncStoreFromState();
+    let arr = this.editStore.getChangedRows({ ignoreEmptyRow: false });
 
     let { keys, rows } = this.filterSelectedRowKeys();
 
-    this.changedRows = [];
+    // 提交编辑会话：返回顶层浅拷贝数组以刷新 Table 汇总/合并缓存，不深拷贝行对象
+    let savedData = this.editStore.commit({
+      dataControled: this.state.dataControled === true,
+      finalData
+    });
+
     this.rowsAttribute = [];
     this.editType = "";
-    this.deletedData = [];
-    this.insertedData = [];
-    this.nextData = [];
-    this._pendingData = null;
-    this._pendingFlatData = null;
 
     // 清空校验版本 map：行删除/编辑会话结束后条目不再增长(防长会话内存累积)
     this.validationSignal.set({});
@@ -1325,8 +1242,6 @@ class EditableTable extends React.Component {
       isEditing: false,
       editKeys: [],
       data: savedData,
-      flatData: savedFlatData,
-      // savedData 为不可变替换产物(replaceRowsInData 全新行对象)，直接引用
       sourceData: savedData
     };
 
@@ -1343,22 +1258,17 @@ class EditableTable extends React.Component {
   };
 
   commitEdit = callback => {
-    let savedData = this.applyEditValues();
-    let savedFlatData = treeToFlatten(savedData).list;
+    this.syncStoreFromState();
+    let savedData = this.editStore.commit({
+      dataControled: this.state.dataControled === true
+    });
 
-    this.changedRows = [];
     this.rowsAttribute = [];
     this.editType = "";
-    this.deletedData = [];
-    this.insertedData = [];
-    this.nextData = [];
-    this._pendingData = null;
-    this._pendingFlatData = null;
+    this.validationSignal.set({});
 
     let nextState = {
       data: savedData,
-      flatData: savedFlatData,
-      // 引用固定化：后续数据修改均为不可变替换(新数组引用)，不会污染此基线
       sourceData: savedData
     };
 
@@ -1372,11 +1282,8 @@ class EditableTable extends React.Component {
   };
 
   reset = callback => {
-    //取消编辑：丢弃未保存的编辑值覆盖层(随sourceData回滚)，清空校验版本
-    this.editValuesSignal.set({});
+    this.syncStoreFromState();
     this.validationSignal.set({});
-    this._pendingData = null;
-    this._pendingFlatData = null;
 
     let nextState = {
       editSaveLoading: false,
@@ -1387,21 +1294,23 @@ class EditableTable extends React.Component {
       editKeys: []
     };
 
-    let { sourceData, editKeys, rowKey } = this.state;
+    let { sourceData, editKeys, rowKey, dataControled } = this.state;
 
     let { keys, rows } = this.filterSelectedRowKeys(true);
     nextState.selectedRowKeys = keys;
     nextState.selectedRows = rows;
 
-    let data = cloneData(sourceData);
+    // 受控态原始 sourceData 未被改动，直接回滚清空 drafts；非受控态按 shouldClone 克隆恢复
+    let data =
+      dataControled === true
+        ? sourceData
+        : shouldClonePropsData(this.props)
+          ? cloneData(sourceData)
+          : sourceData;
+    this.editStore.rollback(data);
     nextState.data = data;
-    nextState.flatData = treeToFlatten(data).list;
 
     this.editType = "";
-    this.changedRows = [];
-    this.insertedData = [];
-    this.deletedData = [];
-    this.nextData = [];
     this.rowsAttribute = [];
 
     let prevEditKeys = [...editKeys];
@@ -1423,12 +1332,18 @@ class EditableTable extends React.Component {
   };
 
   editRows = (keys, callback, e) => {
+    this.syncStoreFromState();
     this.editType = "edit";
 
     if (typeof this.props.onEditRowChange === "function") {
       this.props.onEditRowChange(keys, e);
     }
-    this.setState({ isEditAll: false, editKeys: keys, isEditing: true }, () => {
+    const cloned = this.ensureEditableWorkingCopy();
+    const nextState = { isEditAll: false, editKeys: keys, isEditing: true };
+    if (cloned) {
+      nextState.data = cloned;
+    }
+    this.setState(nextState, () => {
       if (typeof callback === "function") {
         callback();
       }
@@ -1436,79 +1351,21 @@ class EditableTable extends React.Component {
   };
 
   getChangedRows = () => {
-    let arr = this.changedRows.slice();
-
-    //排除掉删除的数据
-    let deletedData = this.deletedData;
-    let { rowKey } = this.state;
-
-    //删除的数据行key
-    let deletedDataKeyMap = {};
-    for (let i = 0; i < deletedData.length; i++) {
-      let k = deletedData[i][rowKey];
-      deletedDataKeyMap[k] = true;
-    }
-
-    //新增的但值为空的数据(若覆盖层尚有未落盘输入，先合并再判空)
-    const overlay = this.editValuesSignal.get();
-    let insertedForCheck = this.insertedData;
-    if (overlay && Object.keys(overlay).length > 0) {
-      insertedForCheck = this.insertedData.map(r => {
-        const ov = r && overlay[r[rowKey]];
-        return ov ? Object.assign({}, r, ov) : r;
-      });
-    }
-    let { emptyDataMap } = this.filterEmptyData(insertedForCheck);
-    //排除掉删除的数据、新增数据中的空数据
-    let data = arr.filter(d => {
-      let bl = true;
-      let k = d[rowKey];
-      if (deletedDataKeyMap[k] === true || emptyDataMap[k] === true) {
-        bl = false;
-      }
-      return bl;
+    this.syncStoreFromState();
+    return this.editStore.getChangedRows({
+      ignoreEmptyRow: this.props.ignoreEmptyRow,
+      isEmptyRow: this.isEmptyRow
     });
-
-    return data;
   };
 
   getInsertedData = () => {
-    let arr = this.insertedData.slice();
-
-    //排除掉删除的数据
-    let deletedData = this.deletedData;
-    let { rowKey } = this.state;
-
-    const overlay = this.editValuesSignal.get();
-    if (overlay && Object.keys(overlay).length > 0) {
-      arr = arr.map(r => {
-        const ov = r && overlay[r[rowKey]];
-        return ov ? Object.assign({}, r, ov) : r;
-      });
-    }
-
-    //删除的数据行key
-    let deletedDataKeyMap = {};
-    for (let i = 0; i < deletedData.length; i++) {
-      let k = deletedData[i][rowKey];
-      deletedDataKeyMap[k] = true;
-    }
-
-    //排除掉删除的数据
-    let data = arr.filter(d => {
-      let bl = true;
-      let k = d[rowKey];
-      if (deletedDataKeyMap[k] === true) {
-        bl = false;
-      }
-      return bl;
-    });
-
-    return data;
+    this.syncStoreFromState();
+    return this.editStore.getInsertedRows();
   };
 
   getRows = () => {
-    return this.state.data;
+    this.syncStoreFromState();
+    return this.editStore.data;
   };
 
   addRow = (r = {}, editting = true) => {
@@ -1516,8 +1373,10 @@ class EditableTable extends React.Component {
   };
 
   addRows = (arr = [], editting = true) => {
+    this.syncStoreFromState();
     let rowKey = this.props.rowKey;
-    let { editKeys, flatData, isAppend, data } = this.state;
+    let { editKeys, isAppend } = this.state;
+    let data = this.editStore.data;
 
     if (isAppend === false) {
       editting = true;
@@ -1530,7 +1389,6 @@ class EditableTable extends React.Component {
     this.editType = "add";
 
     let rows = [];
-    let rowsMap = {};
 
     let rowTemplate = {};
 
@@ -1543,30 +1401,24 @@ class EditableTable extends React.Component {
       let row = Object.assign({}, rowTemplate, d);
 
       rows.push(row);
-      rowsMap[k] = row;
       rowKeys.push(k);
     });
 
     newAddedData = [].concat(rows);
-    this.insertedData = newAddedData;
 
     let newData = distinctData(data.slice().concat(newAddedData), rowKey);
-
-    this.nextData = newData;
+    this.editStore.recordInserted(newAddedData, newData, { replace: true });
 
     //feat：只addRows传递树形数据
-    let nextFlatData = flatData.slice();
     newEditKeys = editKeys.slice();
-    treeFilter(newAddedData, (d) => {
-      nextFlatData.push(d);
+    treeFilter(newAddedData, d => {
       newEditKeys.push(d[rowKey]);
       return true;
-    })
+    });
 
     let nextState = {
       isAddingRange: true,
-      data: newData,
-      flatData: nextFlatData,
+      data: newData
     };
 
     if (editting === true) {
@@ -1582,12 +1434,12 @@ class EditableTable extends React.Component {
   };
 
   setRows = (arr = []) => {
-    this.changedRows = [];
+    this.editStore.clearSession();
+    this.editStore.syncData(arr, this.state.rowKey);
     this.setState({
       data: arr,
       editKeys: [],
-      isEditAll: false,
-      changedRows: []
+      isEditAll: false
     });
   };
 
@@ -1766,135 +1618,32 @@ class EditableTable extends React.Component {
   };
 
   getModifiedData = () => {
-    //保存合成前先将编辑值覆盖层落盘(同步更新 nextData 供下方使用)
-    this.applyEditValues();
-
-    //修改的数据,平级数据
-    let changedRows = this.changedRows;
-    //添加的数据,平级数据
-    let insertedData = this.insertedData;
-    //删除的数据,平级数据
-    let deletedData = this.deletedData;
-
-    let { rowKey } = this.state;
-
-    //当前表格数据,树形数据
-    let data = this.nextData;
-    if (
-      changedRows.length === 0 &&
-      insertedData.length === 0 &&
-      deletedData.length === 0
-    ) {
-      data = this.state.data;
-    }
-
-    //最终表格产生更改的数据
-    let changedState = {
-      data: data.slice(),
-      inserted: [],
-      changed: [],
-      deleted: []
-    };
-
-    //改变的数据行key
-    let changedRowsKeyMap = {};
-    for (let i = 0; i < changedRows.length; i++) {
-      let k = changedRows[i][rowKey];
-      changedRowsKeyMap[k] = true;
-    }
-
-    //删除的数据行key
-    let deletedDataKeyMap = {};
-    for (let i = 0; i < deletedData.length; i++) {
-      let k = deletedData[i][rowKey];
-      deletedDataKeyMap[k] = true;
-    }
-
-    //过滤新增数据行中的空数据行
-    let {
-      dataMap: addedDataKeyMap,
-      emptyDataMap: addedEmptyDataMap
-    } = this.filterEmptyData(insertedData);
-
-    //修改的数据，排除掉新增、删除的数据
-    changedState.changed = changedRows.filter(d => {
-      let bl = true;
-      let k = d[rowKey];
-      if (addedDataKeyMap[k] === true || deletedDataKeyMap[k] === true) {
-        bl = false;
-      }
-      return bl;
+    this.syncStoreFromState();
+    return this.editStore.getModifiedData({
+      ignoreEmptyRow: this.props.ignoreEmptyRow,
+      addAsChanged: this.props.addAsChanged,
+      isEmptyRow: this.isEmptyRow,
+      dataControled: this.state.dataControled === true
     });
-
-    //新增的数据，排除掉删除的数据
-    changedState.inserted = insertedData.filter(d => {
-      let bl = true;
-      let k = d[rowKey];
-      if (deletedDataKeyMap[k] === true) {
-        bl = false;
-      }
-
-      //排除掉未修改的数据
-      //addAsChanged不为true时，需要将未修改的数据进行排除
-      if (this.props.addAsChanged !== true) {
-        if (changedRowsKeyMap[k] !== true) {
-          bl = false;
-        }
-      }
-
-      //排除掉空数据行
-      if (addedEmptyDataMap[k] === true) {
-        bl = false;
-      }
-
-      return bl;
-    });
-
-    //删除的数据，排除掉新增的数据
-    changedState.deleted = deletedData.filter(d => {
-      let bl = true;
-      let k = d[rowKey];
-      if (addedDataKeyMap[k] === true) {
-        bl = false;
-      }
-      return bl;
-    });
-
-    //排除 新增的但未更改的数据
-    let newTreeData = treeFilter(
-      data.slice(),
-      d => !(addedEmptyDataMap[d[rowKey]] === true)
-    );
-    changedState.data = newTreeData.slice();
-    //
-
-    return changedState;
   };
 
   completeEdit = async callBack => {
     let { showValidateMessage } = this.props;
 
-    //最终表格产生更改的数据
+    // 从单一事实源无副作用派生变更集（不提前清空草稿或触发多余 setState）
     let changedState = this.getModifiedData();
 
-    let bl = true;
-
-    let hasModifyedData = false;
-
-    if (
+    let hasModifyedData =
       changedState.changed.length > 0 ||
       changedState.inserted.length > 0 ||
-      changedState.deleted.length > 0
-    ) {
-      hasModifyedData = true;
-    }
+      changedState.deleted.length > 0;
 
     if (hasModifyedData === false) {
       this.cancelEdit();
       return false;
     }
 
-    bl = await this.validateAll();
+    let bl = await this.validateAll();
 
     if (bl === false) {
       showValidateMessage && message.error(this.props.intl["validateError"]);
@@ -1915,7 +1664,7 @@ class EditableTable extends React.Component {
       this.props.onEditSave(changedRows, changedState.data, this.editType);
     }
 
-    this.endEdit(callBack);
+    this.endEdit(callBack, changedState.data);
     return bl;
   };
 
@@ -1954,15 +1703,7 @@ class EditableTable extends React.Component {
       return;
     }
 
-    let { inserted, deleted, changed, data: newRows } = this.getModifiedData();
-
-    let changedRows = changed;
-    if (editType === "add") {
-      changedRows = changed.concat(inserted);
-    } else if (editType === "delete") {
-      changedRows = deleted;
-    }
-
+    // 先基于单一事实源校验（不提前清空草稿或触发整表 setState）
     let bl = true;
 
     //有可能编辑的同时又进行了删除操作,故此处editType为删除时依然进行验证
@@ -1979,6 +1720,16 @@ class EditableTable extends React.Component {
         }
         return;
       }
+    }
+
+    // 校验通过后再派生变更集与新数据
+    let { inserted, deleted, changed, data: newRows } = this.getModifiedData();
+
+    let changedRows = changed;
+    if (editType === "add") {
+      changedRows = changed.concat(inserted);
+    } else if (editType === "delete") {
+      changedRows = deleted;
     }
 
     //当alwaysSave为true时，点击保存按钮，不论是否存在改变行始终都进行保存操作
@@ -2002,7 +1753,7 @@ class EditableTable extends React.Component {
         if (fn.constructor && fn.constructor.name === "Promise") {
           fn.then(
             () => {
-              this.endEdit(callBack);
+              this.endEdit(callBack, newRows);
             },
             e => {
               if (e) {
@@ -2013,16 +1764,14 @@ class EditableTable extends React.Component {
           );
         } else {
           this.setState({ editSaveLoading: false }, () => {
-            this.endEdit(callBack);
+            this.endEdit(callBack, newRows);
           });
         }
       } else {
-        this.endEdit(callBack);
+        this.endEdit(callBack, newRows);
       }
     } else {
-      this.setState({ data: newRows }, () => {
-        this.endEdit(callBack);
-      });
+      this.endEdit(callBack, newRows);
     }
   };
 
@@ -2096,13 +1845,14 @@ class EditableTable extends React.Component {
   };
 
   delete = () => {
+    this.syncStoreFromState();
     let {
-      data,
       rowKey,
       selectedRowKeys = [],
       selectedRows = [],
       isEditing
     } = this.state;
+    let data = this.editStore.data;
 
     let bl = true;
 
@@ -2119,34 +1869,22 @@ class EditableTable extends React.Component {
     } else {
       this.editType = "delete";
 
-      let { newData, newFlatData, deletedRows, deletedRowKeys } = deleteData(
+      let { newData, deletedRows, deletedRowKeys } = deleteData(
         data,
         selectedRowKeys,
         rowKey
       );
 
-      let deletedData = this.deletedData;
-      this.deletedData = deletedData.slice().concat(deletedRows);
-      this.nextData = newData;
+      this.editStore.recordDeleted(deletedRows, newData);
 
       let { editKeys: nextEditKeys } = this.deleteRowsState(deletedRowKeys);
-
-      //删除新增但未提交的行数据
-      let { newData: newInsertedData } = deleteData(
-        this.insertedData,
-        deletedRowKeys,
-        rowKey
-      );
-      this.insertedData = newInsertedData;
-      //
 
       let nextState = {
         deleteLoading: false,
         selectedRowKeys: [],
         selectedRows: [],
         editKeys: nextEditKeys,
-        data: newData,
-        flatData: newFlatData
+        data: newData
       };
 
       let onEditSave = this.props.onEditSave;
@@ -2188,6 +1926,7 @@ class EditableTable extends React.Component {
 
   //silent : 是否静默执行，为true时不执行事件
   addRange = (rowCount, quiet = false) => {
+    this.syncStoreFromState();
     let { rowTemplate, rowKey, defaultAddCount } = this.props;
 
     let bl = true;
@@ -2204,9 +1943,10 @@ class EditableTable extends React.Component {
 
     let addCount = rowCount || defaultAddCount;
 
-    let { data, flatData, editKeys } = this.state;
+    let { editKeys } = this.state;
+    let data = this.editStore.data;
 
-    let insertedData = this.insertedData.slice();
+    let newRows = [];
     let keys = editKeys.slice();
 
     for (let i = 0; i < addCount; i++) {
@@ -2222,28 +1962,24 @@ class EditableTable extends React.Component {
       }
 
       keys.push(row[rowKey]);
-      insertedData.push(row);
+      newRows.push(row);
     }
 
     if (this.props.singleRowEdit === true) {
       keys = [keys[0]];
     }
 
-    let newData = distinctData(data.slice().concat(insertedData), rowKey);
-
-    this.changedRows = [];
-    this.insertedData = insertedData;
-    this.nextData = newData;
+    let newData = distinctData(data.slice().concat(newRows), rowKey);
+    this.editStore.recordInserted(newRows, newData);
+    let insertedData = this.editStore.getInsertedRows();
 
     this.setState(
       {
         data: newData,
-        flatData: flatData.slice().concat(insertedData),
         editKeys: keys,
         isEditing: true,
         isAdding: false,
-        isAddingRange: true,
-        changedRows: []
+        isAddingRange: true
       },
       () => {
         this.scrollToRow(keys[0], "start");
@@ -2701,20 +2437,12 @@ class EditableTable extends React.Component {
 
   getDataRows = () => {
     let { data, isAdding, isAddingRange, isAppend } = this.state;
-    let insertedData = this.insertedData;
-    let arr = data;
 
-    let insertedRows = insertedData;
-
-    if (isAdding === true || isAddingRange === true) {
-      if (isAppend === true) {
-        arr = data;
-      } else {
-        arr = insertedRows;
-      }
+    if ((isAdding === true || isAddingRange === true) && isAppend !== true) {
+      return this.editStore.getInsertedRows();
     }
 
-    return arr;
+    return data;
   };
 
   getRowsByKeys = (keys, data, keyField) => {
@@ -2751,8 +2479,6 @@ class EditableTable extends React.Component {
     }
   };
 
-  nextData = [];
-  insertedData = [];
   insertData = (
     {
       data = [],
@@ -2764,11 +2490,11 @@ class EditableTable extends React.Component {
     },
     callback
   ) => {
-    let { data: source, rowKey, editKeys, expandedRowKeys } = this.state;
+    this.syncStoreFromState();
+    let { rowKey, editKeys, expandedRowKeys } = this.state;
+    let source = this.editStore.data;
 
-    let insertedData = this.insertedData;
-
-    let { newData, newFlatData, insertedRows, insertedRowKeys } = insertData({
+    let { newData, insertedRows, insertedRowKeys } = insertData({
       source,
       data,
       prepend,
@@ -2785,12 +2511,10 @@ class EditableTable extends React.Component {
 
     let nextState = {
       expandedRowKeys: nextExpandedRowKeys,
-      data: newData,
-      flatData: newFlatData
+      data: newData
     };
 
-    this.insertedData = insertedData.slice().concat(insertedRows);
-    this.nextData = newData;
+    this.editStore.recordInserted(insertedRows, newData);
 
     if (editing === true) {
       nextState.editKeys = editKeys.concat(insertedRowKeys);
@@ -2816,9 +2540,10 @@ class EditableTable extends React.Component {
     return res;
   };
 
-  deletedData = [];
   deleteData = (rowKeys, callback) => {
-    let { data, rowKey, selectedRowKeys } = this.state;
+    this.syncStoreFromState();
+    let { rowKey, selectedRowKeys } = this.state;
+    let data = this.editStore.data;
 
     let keys = rowKeys;
 
@@ -2826,15 +2551,13 @@ class EditableTable extends React.Component {
       keys = selectedRowKeys;
     }
 
-    let { newData, newFlatData, deletedRows, deletedRowKeys } = deleteData(
+    let { newData, deletedRows, deletedRowKeys } = deleteData(
       data,
       keys,
       rowKey
     );
 
-    let deletedData = this.deletedData;
-    this.deletedData = deletedData.slice().concat(deletedRows);
-    this.nextData = newData;
+    this.editStore.recordDeleted(deletedRows, newData);
 
     let {
       selectedRowKeys: nextSelectedRowKeys,
@@ -2851,8 +2574,7 @@ class EditableTable extends React.Component {
       {
         selectedRowKeys: nextSelectedRowKeys,
         editKeys: nextEditKeys,
-        data: newData,
-        flatData: newFlatData
+        data: newData
       },
       () => {
         if (typeof callback === "function") {
@@ -2865,89 +2587,20 @@ class EditableTable extends React.Component {
   };
 
   modifyData = (rows = [], silent = false, callback) => {
-    let data = this.getLatestData();
-
-    let insertedData = this.insertedData;
-
-    let rowKey = this.props.rowKey;
-
-    let rowsMap = {};
-    let addedRowsMap = {};
-
-    let modifiedDataKeyMap = {};
-    let modifiedData = [];
-
-    treeFilter(data, d => {
-      let k = d[rowKey];
-      rowsMap[k] = d;
-      return true;
+    this.syncStoreFromState();
+    // 统一经 EditStore 写入（按 dataControled 分流原地更新/写时拷贝）+ 行版本信号精准重渲
+    const modifiedData = this.editStore.writeValues(rows, null, {
+      dataControled: this.state.dataControled === true
     });
 
-    for (let i = 0; i < insertedData.length; i++) {
-      let row = insertedData[i];
-      let k = row[rowKey];
-      addedRowsMap[k] = row;
-    }
-
-    // 不可变替换集合：key → 新行对象
-    let replacedRowsMap = {};
-
-    for (let i = 0; i < rows.length; i++) {
-      const d = rows[i];
-      let key = d[rowKey];
-
-      let row = rowsMap[key];
-      if (row) {
-        // 不可变更新：构建新行对象而非原地修改。
-        // 原地修改(row[k]=d[k])不改变行引用，行级memo(perfCache按行引用比较)
-        // 会跳过该行重渲染，导致受控编辑器(value)无法回传新值
-        let newRow = Object.assign({}, row);
-        Object.keys(d).forEach(k => {
-          if (k !== rowKey) {
-            newRow[k] = d[k];
-          }
-        });
-        replacedRowsMap[key] = newRow;
-        modifiedDataKeyMap[key] = newRow;
-      }
-
-      let addedRow = addedRowsMap[key];
-      if (addedRow) {
-        Object.keys(d).forEach(k => {
-          if (k !== rowKey) {
-            addedRow[k] = d[k];
-          }
-        });
-        modifiedDataKeyMap[key] = addedRow;
-      }
-    }
-
-    this.addToChanged(modifiedDataKeyMap);
-
-    for (const k in modifiedDataKeyMap) {
-      if (modifiedDataKeyMap.hasOwnProperty(k)) {
-        modifiedData.push(modifiedDataKeyMap[k]);
-      }
-    }
-
-    if (Object.keys(replacedRowsMap).length > 0) {
-      // state.data 不可变替换被编辑的行（平表数组/树形结构均支持），
-      // setState 触发渲染闭环：编辑行引用变化 → 仅该行重渲（其余行命中行级memo）
-      data = replaceRowsInData(data, replacedRowsMap, rowKey);
-      const nextFlatData = treeToFlatten(data).list;
-      this._pendingData = { base: this.state.data, next: data };
-      this._pendingFlatData = { base: this.state.flatData, next: nextFlatData };
-      this.setState({ data: data, flatData: nextFlatData });
-    }
-
-    this.nextData = data.slice();
-
-    if (silent === false) {
+    if (silent === false && typeof callback === "function") {
       this.forceUpdate(() => {
-        if (typeof callback === "function") {
-          callback(modifiedData);
-        }
+        callback(modifiedData);
       });
+    } else if (silent === false && this.props.perfCache !== true) {
+      // perfCache 关闭时保持兼容外部依赖 forceUpdate 的渲染周期；
+      // perfCache 开启时已由 rowVersionSignal 精准重渲，无需全表重渲
+      this.forceUpdate();
     }
 
     return modifiedData;
@@ -3011,7 +2664,8 @@ class EditableTable extends React.Component {
     });
 
     if (silent === false) {
-      this.setState({ data: newTreeData, flatData: list });
+      this.editStore.syncData(newTreeData, rowKey);
+      this.setState({ data: newTreeData });
     }
 
     return newTreeData;
@@ -3021,9 +2675,10 @@ class EditableTable extends React.Component {
     fn,
     { startIndex = 0, startRowKey = "", focused = true, notFoundClear = false, source } = {}
   ) => {
+    this.syncStoreFromState();
     let { rowKey, focusedRowIndex } = this.state;
 
-    let data = this.getLatestFlatData();
+    let data = this.editStore.getFlatRows();
 
     if (source instanceof Array) {
       data = source;
@@ -3131,10 +2786,14 @@ class EditableTable extends React.Component {
     validateData: this.validateData.bind(this),
     clearValidation: this.clearValidation.bind(this),
 
-    getData: () => this.state.data,
+    getData: () => {
+      this.syncStoreFromState();
+      return this.editStore.data;
+    },
     getAllData: () => {
+      this.syncStoreFromState();
       return {
-        data: this.state.data, //当前表格的源数据
+        data: this.editStore.data, //当前表格的源数据
         changedData: this.getChangedRows(), //改变的行数据
         addedData: this.getInsertedData(), //添加的行数据
         currData: this.getDataRows() //当前表格状态显示的数据
@@ -3143,6 +2802,7 @@ class EditableTable extends React.Component {
   };
 
   componentDidMount() {
+    this.syncStoreFromState();
     let o = this.props.actions;
     if (o && typeof o === "object") {
       let actions = this.api;
@@ -3154,19 +2814,12 @@ class EditableTable extends React.Component {
   }
 
   componentDidUpdate() {
-    if (this._pendingData && this._pendingData.base !== this.state.data) {
-      this._pendingData = null;
-    }
-    if (
-      this._pendingFlatData &&
-      this._pendingFlatData.base !== this.state.flatData
-    ) {
-      this._pendingFlatData = null;
-    }
+    this.syncStoreFromState();
     this.syncEditSignals();
   }
 
   render() {
+    this.syncStoreFromState();
     let columns = this.formatColumns();
 
     let arr = this.getDataRows();
@@ -3178,11 +2831,11 @@ class EditableTable extends React.Component {
     // 不再依赖 __editing key后缀重挂载与 itemData 引用失效
     let newProps = {
       data: arr,
-      flatData: this.state.flatData,
       shouldHoldPage: this.shouldHoldPage(),
       columns,
       editStateSignal: this.editStateSignal,
       validationSignal: this.validationSignal,
+      rowVersionSignal: this.editStore.rowVersionSignal,
       focusedRowKeysSignal: this.focusedRowKeysSignal,
       onExpandedRowsChange: this.onExpandedRowsChange,
       expandedRowKeys: this.state.expandedRowKeys,

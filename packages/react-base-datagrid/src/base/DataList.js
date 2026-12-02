@@ -11,6 +11,7 @@ import { getColumnWidthStyle } from "./utils";
 import ItemList from "./ItemList";
 import {
   useSelector,
+  hasKeyInArray,
   EMPTY_KEYS_SIGNAL,
   EMPTY_EDIT_SIGNAL,
   EMPTY_MAP_SIGNAL
@@ -413,10 +414,10 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
   let row = rows[index];
 
   // 订阅选中态(selector布尔化)：仅本行选中态变化时重渲(不经过memo比较)，
-  // 选中高亮类(rowClassName)随渲染实时计算
+  // 选中高亮类(rowClassName)随渲染实时计算；hasKeyInArray 在大数据全选时 O(1) 命中
   useSelector(
     data.selectedRowKeysSignal,
-    keys => (row ? keys.indexOf(row[rowKey]) > -1 : false)
+    keys => (row ? hasKeyInArray(keys, row[rowKey]) : false)
   );
   // 订阅编辑态(selector布尔化)：本行进入/退出编辑时重渲，
   // 列render包装(编辑器↔显示)随渲染切换；editAll 切换时所有行布尔值变→全行重渲
@@ -425,7 +426,7 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
     state =>
       row
         ? state.editAll === true ||
-          state.editKeys.indexOf(row[rowKey]) > -1
+          hasKeyInArray(state.editKeys, row[rowKey])
         : false
   );
   // 订阅校验版本(本行)：校验结果变化时重渲，编辑器/显示分支的校验态随渲染更新
@@ -433,35 +434,42 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
     data.validationSignal,
     versions => (row ? versions[row[rowKey]] || 0 : 0)
   );
+  // 订阅行版本(本行)：modifyData / 非编辑列联动 / 受控回滚时仅重渲本行(绕开行级memo)
+  const rowVersion = useSelector(
+    data.rowVersionSignal,
+    versions => (row ? versions[row[rowKey]] || 0 : 0)
+  );
   // 订阅焦点行(本行布尔)：键盘导航焦点高亮直达重渲
   useSelector(
     data.focusedRowKeysSignal,
-    keys => (row ? keys.indexOf(row[rowKey]) > -1 : false)
+    keys => (row ? hasKeyInArray(keys, row[rowKey]) : false)
   );
   // 订阅子级加载态(本行布尔)：异步加载子级时 loading 图标直达重渲
   useSelector(
     data.loadingKeysSignal,
-    keys => (row ? keys.indexOf(row[rowKey]) > -1 : false)
+    keys => (row ? hasKeyInArray(keys, row[rowKey]) : false)
   );
   // 订阅展开态(本行布尔)：展开/收起时图标方向直达重渲
   useSelector(
     data.expandedRowKeysSignal,
-    keys => (row ? keys.indexOf(row[rowKey]) > -1 : false)
+    keys => (row ? hasKeyInArray(keys, row[rowKey]) : false)
   );
 
-  // 动态行高：行数据引用变化后内容可能收缩(变矮)，通知宿主解除 min 约束
+  // 动态行高：行数据引用或行版本变化后内容可能收缩(变矮)，通知宿主解除 min 约束
   // 按新内容重测(增长路径由宿主共享 ResizeObserver 自动捕获，无需此处处理)
   const remeasureRowContent = data.remeasureRowContent;
   const prevRowRef = useRef(null);
+  const prevRowVersionRef = useRef(rowVersion);
   useEffect(() => {
     if (
       typeof remeasureRowContent === "function" &&
       prevRowRef.current &&
-      prevRowRef.current !== row
+      (prevRowRef.current !== row || prevRowVersionRef.current !== rowVersion)
     ) {
       remeasureRowContent(index);
     }
     prevRowRef.current = row;
+    prevRowVersionRef.current = rowVersion;
   });
 
   let placeholderTop = placeholders.top || 0;
@@ -944,6 +952,9 @@ class DataList extends Component {
     // 校验版本 signal(Editable层实例属性)：行订阅本行版本，校验结果变化时重渲
     itemData.validationSignal =
       this.props.validationSignal || EMPTY_MAP_SIGNAL;
+    // 行版本 signal(Editable层 EditStore 实例属性)：行数据变更时仅重渲受影响行
+    itemData.rowVersionSignal =
+      this.props.rowVersionSignal || EMPTY_MAP_SIGNAL;
     // 焦点行 signal：行订阅本行焦点态，键盘导航高亮直达重渲
     itemData.focusedRowKeysSignal =
       this.props.focusedRowKeysSignal || EMPTY_KEYS_SIGNAL;

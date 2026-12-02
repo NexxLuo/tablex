@@ -1,7 +1,9 @@
 import React from "react";
-import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import Table from "../src/index.js";
+
+afterEach(cleanup);
 
 describe("Editable 校验（alwaysValidate + editValuesSignal 覆盖层）", () => {
   it("新增空行 → 点确定校验失败 → 选择值后错误消失 → 再点确定校验通过并保存", async () => {

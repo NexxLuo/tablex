@@ -51,6 +51,23 @@ export function useSelector(signal, selector) {
   return useSyncExternalStore(signal.subscribe, getSnapshot);
 }
 
+/**
+ * O(1) 判断数组是否包含指定 key：按数组引用 WeakMap 缓存 Set。
+ * 对外所有 signal 仍保持数组契约不变，但大数据量全选时每行 selector 从 O(N) 降为 O(1)。
+ */
+const keySetCache = new WeakMap();
+
+export function hasKeyInArray(keys, key) {
+  if (!Array.isArray(keys) || keys.length === 0) return false;
+  if (keys.length <= 16) return keys.indexOf(key) > -1;
+  let set = keySetCache.get(keys);
+  if (!set) {
+    set = new Set(keys);
+    keySetCache.set(keys, set);
+  }
+  return set.has(key);
+}
+
 /** 常量空 signal：无选择功能的表格也保证 hook 引用稳定 */
 export const EMPTY_KEYS_SIGNAL = createSignal([]);
 

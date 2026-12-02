@@ -13,7 +13,7 @@ import {
   removeCheckeds
 } from "./utils";
 import { AreaSelect } from "./Selector";
-import { createSignal, useSelector } from "../signal";
+import { createSignal, useSelector, hasKeyInArray } from "../signal";
 
 /**
  * 表头全选框：订阅选中态 signals，全选/半选变化直达重渲
@@ -90,14 +90,14 @@ function CheckboxCell({ grid, rowData, index }) {
 
   let key = rowData[rowKey];
 
-  // selector 化订阅(布尔值比较)：仅本行勾选/半选态变化时重渲
+  // selector 化订阅(布尔值比较)：仅本行勾选/半选态变化时重渲；hasKeyInArray O(1) 命中
   const checked = useSelector(
     grid.checkedKeysSignal,
-    keys => keys.indexOf(key) > -1
+    keys => hasKeyInArray(keys, key)
   );
   const indeterminate = useSelector(
     grid.halfCheckedKeysSignal,
-    keys => keys.indexOf(key) > -1
+    keys => hasKeyInArray(keys, key)
   );
 
   let attr = {
