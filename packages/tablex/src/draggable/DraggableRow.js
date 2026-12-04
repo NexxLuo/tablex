@@ -1,9 +1,21 @@
-import React, { memo, useRef, useEffect } from "react";
+import React, { memo, useRef, useEffect, useCallback } from "react";
 import { useDrag, useDrop } from "react-dnd";
 
 const DraggableRow = memo(({ rowProps, onRowProps, dragOptions }) => {
   const ref = useRef(null);
-  let { className, style } = rowProps;
+  let { ref: rowRef, ...restRowProps } = rowProps;
+  let { className, style } = restRowProps;
+  const setRowRef = useCallback(
+    node => {
+      ref.current = node;
+      if (typeof rowRef === "function") {
+        rowRef(node);
+      } else if (rowRef && typeof rowRef === "object") {
+        rowRef.current = node;
+      }
+    },
+    [rowRef]
+  );
   let {
     itemKey,
     itemInfo,
@@ -189,8 +201,10 @@ const DraggableRow = memo(({ rowProps, onRowProps, dragOptions }) => {
       connectDrag(drag_el);
     } else {
       if (dragHandleSelector) {
-        drag_el = ref.current.querySelector(dragHandleSelector);
-        connectDrag(drag_el);
+        if (ref.current) {
+          drag_el = ref.current.querySelector(dragHandleSelector);
+          connectDrag(drag_el);
+        }
       } else {
         connectDrag(ref);
       }
@@ -205,9 +219,9 @@ const DraggableRow = memo(({ rowProps, onRowProps, dragOptions }) => {
 
   return (
     <div
-      ref={ref}
       {...onRowProps}
-      {...rowProps}
+      {...restRowProps}
+      ref={setRowRef}
       className={cls.join(" ")}
     ></div>
   );

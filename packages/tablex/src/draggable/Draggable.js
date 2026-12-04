@@ -28,6 +28,8 @@ function DraggableTableRow(props) {
   );
 }
 
+let draggableSeq = 0;
+
 class Draggable extends React.Component {
   tableRef = React.createRef(null);
 
@@ -36,7 +38,7 @@ class Draggable extends React.Component {
   constructor(props) {
     super(props);
     this.state = { data: [], rowKey: "" };
-    this.acceptType = "Draggable_" + new Date().getTime();
+    this.acceptType = "Draggable_" + new Date().getTime() + "_" + ++draggableSeq;
   }
 
   static getDerivedStateFromProps(nextProps, prevState) {

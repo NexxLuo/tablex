@@ -600,7 +600,7 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
   // 动态行高：行元素注册到宿主共享 ResizeObserver(跨栏聚合测量)。
   // 仅默认行元素与 rowRender 路径生效(rowRender 不替换外层元素)；
   // components.row 自定义行组件若未透传 rowProps 则不参与测量
-  if (typeof data.registerRowEl === "function") {
+  if (autoItemSize === true && typeof data.registerRowEl === "function") {
     rowProps.ref = data.registerRowEl;
   }
 
