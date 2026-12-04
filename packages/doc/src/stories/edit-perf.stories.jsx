@@ -158,8 +158,8 @@ function EditPerfPlayground({ rows = 5000 }) {
         )}
       </div>
 
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        <div style={{ flex: 1, minHeight: 0 }}>
+      <div style={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0 }}>
+        <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
           <Table
             columns={columns}
             data={data}
@@ -175,7 +175,7 @@ function EditPerfPlayground({ rows = 5000 }) {
         </div>
         <div
           style={{
-            width: 260, marginLeft: 8, fontSize: 12, lineHeight: "20px",
+            width: 260, flexShrink: 0, marginLeft: 8, fontSize: 12, lineHeight: "20px",
             borderLeft: "1px solid #eee", paddingLeft: 10, overflow: "auto",
             color: "#555", whiteSpace: "pre"
           }}

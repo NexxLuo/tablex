@@ -137,7 +137,7 @@ class EditDemo extends React.Component<any, any> {
           rowKey="id"
           columns={columns}
           data={data}
-          tableId="memorize_table"
+          tableId="memorize_demo"
           columnDropMenu={true}
           settable={true}
           editable={true}
@@ -237,12 +237,12 @@ class Demo extends React.Component<any, any> {
     let { columns, data } = this.state;
 
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <Table
           rowKey="id"
           columns={columns}
           data={data}
-          tableId="memorize_table"
+          tableId="memorize_demo"
           columnDropMenu={true}
           settable={true}
         />

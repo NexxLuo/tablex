@@ -178,38 +178,40 @@ const codeText = `class Demo extends React.Component {
 
 const Playground = () => {
   return (
-    <LiveProvider
-      code={codeText}
-      scope={{ ...All, Table, DraggableTable }}
-      theme={theme}
-    >
-      <LivePreview />
-      <div
-        style={{
-          maxHeight: 500,
-          overflow: 'auto',
-          color: 'red',
-          backgroundColor: 'rgba(254,226,226,1)',
-          borderRadius: 4,
-        }}
+    <div style={{ height: '100%', overflow: 'auto', paddingBottom: 12 }}>
+      <LiveProvider
+        code={codeText}
+        scope={{ ...All, React, Table, DraggableTable }}
+        theme={theme}
       >
-        <LiveError style={{ margin: 0, padding: 12 }} />
-      </div>
-      <div
-        style={{
-          maxHeight: 500,
-          overflow: 'auto',
-          marginTop: 12,
-          borderRadius: 4,
-          border: '1px solid #e4e9ec',
-        }}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-        }}
-      >
-        <LiveEditor />
-      </div>
-    </LiveProvider>
+        <LivePreview />
+        <div
+          style={{
+            maxHeight: 500,
+            overflow: 'auto',
+            color: 'red',
+            backgroundColor: 'rgba(254,226,226,1)',
+            borderRadius: 4,
+          }}
+        >
+          <LiveError style={{ margin: 0, padding: 12 }} />
+        </div>
+        <div
+          style={{
+            maxHeight: 500,
+            overflow: 'auto',
+            marginTop: 12,
+            borderRadius: 4,
+            border: '1px solid #e4e9ec',
+          }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+          }}
+        >
+          <LiveEditor />
+        </div>
+      </LiveProvider>
+    </div>
   );
 };
 

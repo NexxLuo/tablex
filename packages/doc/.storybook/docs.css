@@ -1,0 +1,97 @@
+/* Storybook Docs Markdown 表格与长类型签名换行优化 */
+.sbdocs.sbdocs-content {
+  max-width: 1120px;
+}
+
+.sbdocs.sbdocs-content > table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.sbdocs.sbdocs-content > table th,
+.sbdocs.sbdocs-content > table td {
+  padding: 8px 8px;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.sbdocs.sbdocs-content > table th {
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* 5 列属性表（名称 / 类型 / 是否可缺省 / 默认值 / 描述）列宽分配 */
+.sbdocs.sbdocs-content > table th:nth-child(1):nth-last-child(5) {
+  width: 21%;
+}
+
+.sbdocs.sbdocs-content > table th:nth-child(2):nth-last-child(4) {
+  width: 31%;
+}
+
+.sbdocs.sbdocs-content > table th:nth-child(3):nth-last-child(3) {
+  width: 88px;
+}
+
+.sbdocs.sbdocs-content > table th:nth-child(4):nth-last-child(2) {
+  width: 68px;
+}
+
+.sbdocs.sbdocs-content > table th:nth-child(5):nth-last-child(1) {
+  width: auto;
+}
+
+/* 覆盖 Storybook 内置 code 的 white-space: nowrap，避免长类型签名撑破表格 */
+.sbdocs.sbdocs-content > table td code {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  white-space: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 是否可缺省 / 默认值列内容较短，保持单行显示 */
+.sbdocs.sbdocs-content > table td:nth-child(3):nth-last-child(3) code,
+.sbdocs.sbdocs-content > table td:nth-child(4):nth-last-child(2) code {
+  white-space: nowrap;
+}
+
+.sbdocs.sbdocs-content p code,
+.sbdocs.sbdocs-content li code {
+  display: inline;
+  padding: 1px 4px;
+  white-space: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 全文搜索跳转命中高亮提示 */
+@keyframes tablexSearchFlash {
+  0% {
+    background-color: #ffe58f;
+    box-shadow: 0 0 0 2px #faad14;
+  }
+  70% {
+    background-color: #fffbe6;
+    box-shadow: 0 0 0 2px #ffe58f;
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.tablex-search-highlight {
+  animation: tablexSearchFlash 2.4s ease-out;
+  border-radius: 3px;
+}
+
+tr.tablex-search-highlight > td {
+  animation: tablexSearchFlash 2.4s ease-out;
+}

@@ -1,4 +1,9 @@
 const path = require("path");
+const remarkGfm = require("remark-gfm").default;
+const { generateDocsSearchIndex } = require("./generate-docs-search-index");
+
+// 启动/构建时自动生成 MDX 全文搜索索引（输出到 public/docs-search-index.json）
+generateDocsSearchIndex();
 
 const packagesDir = path.resolve(__dirname, "../..");
 const docNodeModules = path.resolve(__dirname, "../node_modules");
@@ -19,7 +24,25 @@ module.exports = {
     },
   },
 
-  stories: ["../src/stories/**/*.stories.@(js|jsx|ts|tsx)"],
+  stories: ["../src/stories/**/*.stories.@(js|jsx|ts|tsx)", "../src/stories/**/*.mdx"],
+
+  features: {
+    // 关闭 Git 变更检测，避免未提交的新增文档/Story 菜单项右侧显示 "+" 状态图标
+    changeDetection: false,
+  },
+
+  addons: [
+    {
+      name: "@storybook/addon-docs",
+      options: {
+        mdxPluginOptions: {
+          mdxCompileOptions: {
+            remarkPlugins: [remarkGfm],
+          },
+        },
+      },
+    },
+  ],
 
   staticDirs: ["../public"],
 
@@ -87,6 +110,14 @@ module.exports = {
     const esbuild = require("esbuild");
     config.plugins = [
       ...(config.plugins || []),
+      {
+        name: "sync-docs-search-index",
+        handleHotUpdate({ file }) {
+          if (file.endsWith(".mdx")) {
+            generateDocsSearchIndex();
+          }
+        },
+      },
       {
         name: "jsx-in-js-for-source",
         enforce: "pre",

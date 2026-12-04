@@ -6,3 +6,4 @@ node_modules
 .DS_Store
 docs-dist
 storybook-static
+public/docs-search-index.json
