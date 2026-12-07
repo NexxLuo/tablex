@@ -69,8 +69,11 @@ class Demo extends React.Component {
       columns: columns,
     }
   }
-  onMenuClick({ key, item }) {
+  onMenuClick = ({ key, item }) => {
     console.log(key, item.props.row)
+    if (this.props.onMenuClick) {
+      this.props.onMenuClick(key, item.props.row)
+    }
   }
   contextMenu(row) {
     let menuItemStyle = { height: 'auto', lineHeight: 'normal' }
@@ -107,13 +110,20 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      orderNumber = true,
+      hoverable = true,
+      selectMode = 'multiple',
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
-        selectMode="multiple"
-        orderNumber={true}
+        selectMode={selectMode}
+        orderNumber={orderNumber}
+        hoverable={hoverable}
+        onSelectChange={this.props.onSelectChange}
         contextMenu={this.contextMenu.bind(this)}
       /></div>
     )

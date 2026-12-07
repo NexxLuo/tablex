@@ -294,6 +294,9 @@ class Demo extends Component {
 
   onMenuClick = ({ key, item }) => {
     console.log('key:', item.props.row);
+    if (this.props.onMenuClick) {
+      this.props.onMenuClick(key, item.props.row);
+    }
 
     let actions = {
       del: this.deleteRow,
@@ -409,21 +412,32 @@ class Demo extends Component {
   }
 
   render() {
+    let {
+      editable = true,
+      selectMode = 'multiple',
+      checkStrictly = false,
+      validateTrigger = 'onChange',
+      isAppend = true,
+    } = this.props;
     return (
       <div style={{ height: 400 }}>
         <Table
           rowKey="id"
-          editable={true}
+          editable={editable}
           ref="tb"
           loading={this.state.loading}
           columns={this.columns}
-          selectMode="multiple"
-          checkStrictly={false}
+          selectMode={selectMode}
+          checkStrictly={checkStrictly}
           data={this.state.treeData}
           orderNumber={{ resizable: true }}
           contextMenu={this.contentMenu}
-          validateTrigger="onChange"
-          isAppend={true}
+          validateTrigger={validateTrigger}
+          isAppend={isAppend}
+          onEditSave={this.props.onEditSave}
+          onSelectChange={this.props.onSelectChange}
+          onExpand={this.props.onExpand}
+          onExpandedRowsChange={this.props.onExpandedRowsChange}
           actions={this.actions}
           header={() => (
             <div>

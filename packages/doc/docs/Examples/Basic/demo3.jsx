@@ -63,18 +63,29 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state;
+    let {
+      orderTitle = 'No.',
+      orderWidth = 100,
+      orderAlign = 'left',
+      orderFixed = 'left',
+      orderResizable = true,
+      selectMode = 'multiple',
+    } = this.props;
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
-        selectMode="multiple"
+        selectMode={selectMode}
+        onSelectChange={this.props.onSelectChange}
+        onExpand={this.props.onExpand}
+        onExpandedRowsChange={this.props.onExpandedRowsChange}
         orderNumber={{
-          width: 100,
-          title: 'No.',
-          align: 'left',
-          resizable: true,
-          fixed: 'left',
+          width: orderWidth,
+          title: orderTitle,
+          align: orderAlign,
+          resizable: orderResizable,
+          fixed: orderFixed === 'none' ? false : orderFixed,
           render: function (value, row, index, extra) {
             let { orders = [] } = extra;
             return orders.join('-');

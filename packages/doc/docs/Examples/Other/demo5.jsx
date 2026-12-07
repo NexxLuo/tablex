@@ -87,14 +87,58 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      virtual = true,
+      selectMode = 'multiple',
+      orderNumber = true,
+      rowSpanCount = 15,
+      colSpanCount = 2,
+    } = this.props
+    let renderedColumns = columns.map((col) => {
+      if (col.key === 'column-21') {
+        return {
+          ...col,
+          render: (value, row, index) => {
+            const obj = {
+              children: value,
+              props: {},
+            }
+            if (index === 6) {
+              obj.props.rowSpan = rowSpanCount
+              obj.children = (
+                <div
+                  style={{
+                    width: 12,
+                    wordBreak: 'break-all',
+                    whiteSpace: 'pre-line',
+                    margin: 'auto',
+                  }}
+                >
+                  行数据合并
+                </div>
+              )
+            }
+
+            if (index === 1) {
+              obj.props.colSpan = colSpanCount
+              obj.children = <div>列数据合并</div>
+            }
+
+            return obj
+          },
+        }
+      }
+      return col
+    })
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
-        columns={columns}
-        virtual={true}
+        columns={renderedColumns}
+        virtual={virtual}
         data={data}
-        selectMode="multiple"
-        orderNumber={true}
+        selectMode={selectMode}
+        orderNumber={orderNumber}
+        onSelectChange={this.props.onSelectChange}
       /></div>
     )
   }

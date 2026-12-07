@@ -75,18 +75,33 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      indentSize = 20,
+      expandOnRowClick = false,
+      orderNumber = true,
+      selectMode = 'multiple',
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
-        selectMode="multiple"
-        orderNumber={{
-          render: function(value, row, index, extra) {
-            let { orders = [] } = extra
-            return orders.join('-')
-          },
-        }}
+        selectMode={selectMode}
+        indentSize={indentSize}
+        expandOnRowClick={expandOnRowClick}
+        onSelectChange={this.props.onSelectChange}
+        onExpand={this.props.onExpand}
+        onExpandedRowsChange={this.props.onExpandedRowsChange}
+        orderNumber={
+          orderNumber
+            ? {
+                render: function(value, row, index, extra) {
+                  let { orders = [] } = extra
+                  return orders.join('-')
+                },
+              }
+            : false
+        }
       /></div>
     )
   }

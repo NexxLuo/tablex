@@ -109,45 +109,61 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      editable = true,
+      loading = false,
+      selectMode = 'multiple',
+      groupedColumnKey = ['column-1'],
+      showSummary = true,
+    } = this.props
     return (
       <div style={{ height: 400 }}>
         <Table
           rowKey="id"
           ref="tb"
-          editable={true}
+          editable={editable}
           columns={columns}
-          selectMode="multiple"
-          loading={false}
+          selectMode={selectMode}
+          loading={loading}
           data={data}
           defaultGroupedColumnKey={['column-1']}
-          groupedColumnSummary={{
-            style: { float: 'right' },
-            data: [
-              {
-                title: '列1',
-                dataIndex: 'column-1',
-                type: 'min',
-              },
-              {
-                title: '列2',
-                dataIndex: 'column-2',
-                type: 'max',
-              },
-              {
-                title: '列3',
-                dataIndex: 'column-3',
-                type: 'sum',
-              },
-              {
-                title: '列4',
-                dataIndex: 'column-4',
-                type: 'avg',
-              },
-            ],
-            render: (text, value, d) => {
-              return text
-            },
-          }}
+          groupedColumnKey={groupedColumnKey}
+          onEditSave={this.props.onEditSave}
+          onSelectChange={this.props.onSelectChange}
+          onExpand={this.props.onExpand}
+          onExpandedRowsChange={this.props.onExpandedRowsChange}
+          groupedColumnSummary={
+            showSummary
+              ? {
+                  style: { float: 'right' },
+                  data: [
+                    {
+                      title: '列1',
+                      dataIndex: 'column-1',
+                      type: 'min',
+                    },
+                    {
+                      title: '列2',
+                      dataIndex: 'column-2',
+                      type: 'max',
+                    },
+                    {
+                      title: '列3',
+                      dataIndex: 'column-3',
+                      type: 'sum',
+                    },
+                    {
+                      title: '列4',
+                      dataIndex: 'column-4',
+                      type: 'avg',
+                    },
+                  ],
+                  render: (text, value, d) => {
+                    return text
+                  },
+                }
+              : false
+          }
           editTools={[
             function() {
               return (

@@ -78,15 +78,48 @@ export const Demo2 = {
 
 export const Demo3 = {
   name: "拖拽元素",
-  args: createDragEventArgs(),
-  argTypes: dragEventArgTypes,
+  args: {
+    useDragHandle: true,
+    allowDragLevel: true,
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    useDragHandle: {
+      control: "boolean",
+      description: "是否使用独立的拖动按钮列",
+    },
+    allowDragLevel: {
+      control: "boolean",
+      description: "是否允许拖动到其他行内部以改变层级",
+    },
+    ...dragEventArgTypes,
+  },
   render: (args) => React.createElement(demo3, args),
 };
 
 export const Demo4 = {
   name: "自定义拖拽元素",
-  args: createDragEventArgs(),
-  argTypes: dragEventArgTypes,
+  args: {
+    useDragHandle: true,
+    allowDragLevel: true,
+    dragHandleText: "D",
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    useDragHandle: {
+      control: "boolean",
+      description: "是否使用独立的拖动按钮列",
+    },
+    allowDragLevel: {
+      control: "boolean",
+      description: "是否允许拖动到其他行内部以改变层级",
+    },
+    dragHandleText: {
+      control: "text",
+      description: "dragHandleRender 自定义渲染的拖动把手内容",
+    },
+    ...dragEventArgTypes,
+  },
   render: (args) => React.createElement(demo4, args),
 };
 
@@ -108,7 +141,34 @@ export const Demo5 = {
 
 export const Demo6 = {
   name: "使用 tableRef",
-  render: () => React.createElement(demo6),
+  args: {
+    scrollTargetIndex: 15,
+    allowDragLevel: true,
+    useDragHandle: false,
+    onScrollToItem: fn(),
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    scrollTargetIndex: {
+      control: { type: "number", min: 0, max: 19, step: 1 },
+      description: "点击 scroll to 按钮时滚动定位的目标行索引",
+    },
+    allowDragLevel: {
+      control: "boolean",
+      description: "是否允许拖动到其他行内部以改变层级",
+    },
+    useDragHandle: {
+      control: "boolean",
+      description: "是否使用独立的拖动按钮列",
+    },
+    onScrollToItem: {
+      control: false,
+      description: "点击 scroll to 按钮调用 tableRef.scrollToItem 时触发，参数为目标行索引",
+      table: { category: "Events" },
+    },
+    ...dragEventArgTypes,
+  },
+  render: (args) => React.createElement(demo6, args),
 };
 
 export const Demo7 = {

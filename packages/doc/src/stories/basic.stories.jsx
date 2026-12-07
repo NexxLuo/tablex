@@ -98,7 +98,68 @@ export const Demo2 = {
 
 export const Demo3 = {
   name: "自定义序号列",
-  render: () => React.createElement(demo3),
+  args: {
+    orderTitle: "No.",
+    orderWidth: 100,
+    orderAlign: "left",
+    orderFixed: "left",
+    orderResizable: true,
+    selectMode: "multiple",
+    onSelectChange: fn(),
+    onExpand: fn(),
+    onExpandedRowsChange: fn(),
+  },
+  argTypes: {
+    orderTitle: {
+      control: { type: "text" },
+      description: "orderNumber.title：序号列表头标题。",
+      table: { category: "序号列配置" },
+    },
+    orderWidth: {
+      control: { type: "number", min: 40, max: 240, step: 5 },
+      description: "orderNumber.width：序号列宽度，单位为像素。",
+      table: { category: "序号列配置" },
+    },
+    orderAlign: {
+      control: { type: "select" },
+      options: ["left", "center", "right"],
+      description: "orderNumber.align：序号列内容对齐方式。",
+      table: { category: "序号列配置" },
+    },
+    orderFixed: {
+      control: { type: "select" },
+      options: ["left", "right", "none"],
+      description: "orderNumber.fixed：序号列固定方向。",
+      table: { category: "序号列配置" },
+    },
+    orderResizable: {
+      control: { type: "boolean" },
+      description: "orderNumber.resizable：序号列是否允许拖拽调整宽度。",
+      table: { category: "序号列配置" },
+    },
+    selectMode: {
+      control: { type: "select" },
+      options: ["multiple", "single", "none"],
+      description: "行选择模式。",
+      table: { category: "表格属性" },
+    },
+    onSelectChange: {
+      control: false,
+      description: "选择变化事件，记录选中键、选中行及当前行信息。",
+      table: { category: "事件" },
+    },
+    onExpand: {
+      control: false,
+      description: "单行展开或收起事件，参数为展开状态和当前行数据。",
+      table: { category: "事件" },
+    },
+    onExpandedRowsChange: {
+      control: false,
+      description: "展开行键集合变化事件，参数为当前展开的键数组。",
+      table: { category: "事件" },
+    },
+  },
+  render: (args) => React.createElement(demo3, args),
 };
 
 export const Demo4 = {
@@ -170,12 +231,80 @@ export const Demo5 = {
 
 export const Demo6 = {
   name: "自定义表头标题",
-  render: () => React.createElement(demo6),
+  args: {
+    orderNumber: true,
+    customTitleText: "titleRender",
+    customTitleColor: "#ccc",
+    sortable: false,
+    onSort: fn(),
+  },
+  argTypes: {
+    orderNumber: {
+      control: { type: "boolean" },
+      description: "是否显示序号列。",
+      table: { category: "表格属性" },
+    },
+    customTitleText: {
+      control: { type: "text" },
+      description: "id 列 titleRender 自定义渲染的标题文本。",
+      table: { category: "表头自定义" },
+    },
+    customTitleColor: {
+      control: { type: "color" },
+      description: "id 列 titleRender 自定义渲染的文字颜色。",
+      table: { category: "表头自定义" },
+    },
+    sortable: {
+      control: { type: "boolean" },
+      description: "是否允许点击列标题排序。",
+      table: { category: "表格属性" },
+    },
+    onSort: {
+      control: false,
+      description: "排序变化事件，参数为排序列配置和表格数据。",
+      table: { category: "事件" },
+    },
+  },
+  render: (args) => React.createElement(demo6, args),
 };
 
 export const Demo7 = {
   name: "多表头",
-  render: () => React.createElement(demo7),
+  args: {
+    orderNumber: true,
+    bordered: true,
+    showHeader: true,
+    headerBgColor: "#eaeaea",
+    onHeaderCellClick: fn(),
+  },
+  argTypes: {
+    orderNumber: {
+      control: { type: "boolean" },
+      description: "是否显示序号列。",
+      table: { category: "表格属性" },
+    },
+    bordered: {
+      control: { type: "boolean" },
+      description: "是否显示表格边框。",
+      table: { category: "表格属性" },
+    },
+    showHeader: {
+      control: { type: "boolean" },
+      description: "是否显示表头。",
+      table: { category: "表格属性" },
+    },
+    headerBgColor: {
+      control: { type: "color" },
+      description: "onHeaderCell 设置的自定义表头单元格背景色。",
+      table: { category: "表头自定义" },
+    },
+    onHeaderCellClick: {
+      control: false,
+      description: "点击自定义表头单元格（id / column-group-1 / column-4）时触发，参数为列 key。",
+      table: { category: "事件" },
+    },
+  },
+  render: (args) => React.createElement(demo7, args),
 };
 
 export const Demo8 = {
@@ -230,10 +359,40 @@ export const Demo10 = {
 export const Demo11 = {
   name: "树形数据",
   args: {
+    indentSize: 20,
+    expandOnRowClick: false,
+    checkStrictly: false,
+    orderNumber: false,
+    onSelectChange: fn(),
     onExpandedRowsChange: fn(),
     onExpand: fn(),
   },
   argTypes: {
+    indentSize: {
+      control: { type: "number", min: 0, max: 80, step: 1 },
+      description: "树形数据每层缩进距离，单位为像素。",
+      table: { category: "表格属性" },
+    },
+    expandOnRowClick: {
+      control: { type: "boolean" },
+      description: "是否允许点击整行展开或收起子节点。",
+      table: { category: "表格属性" },
+    },
+    checkStrictly: {
+      control: { type: "boolean" },
+      description: "树形选择时父子节点是否级联勾选。",
+      table: { category: "表格属性" },
+    },
+    orderNumber: {
+      control: { type: "boolean" },
+      description: "是否显示序号列。",
+      table: { category: "表格属性" },
+    },
+    onSelectChange: {
+      control: false,
+      description: "选择变化事件，记录选中键、选中行及当前行信息。",
+      table: { category: "事件" },
+    },
     onExpandedRowsChange: {
       control: false,
       description: "展开行键集合变化事件，参数为当前展开的键数组。",

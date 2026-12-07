@@ -4,6 +4,7 @@
  * 可通过工具栏(Controls)切换：数据量、perfCache、行高、列数。
  */
 import React, { useMemo, useState } from "react";
+import { fn } from "storybook/test";
 import Table from "tablex";
 
 const CITIES = ["北京", "上海", "深圳", "杭州", "广州", "成都", "南京", "武汉"];
@@ -47,7 +48,17 @@ function makeColumns(columnCount) {
   return cols;
 }
 
-function Playground({ rows = 50000, columns = 7, perfCache, rowHeight = 40 }) {
+function Playground({
+  rows = 50000,
+  columns = 7,
+  perfCache,
+  rowHeight = 40,
+  orderNumber = true,
+  striped = true,
+  sortable = true,
+  onSort,
+  onSelectChange,
+}) {
   const [tick, setTick] = useState(0);
 
   const data = useMemo(() => makeData(rows), [rows]);
@@ -78,10 +89,12 @@ function Playground({ rows = 50000, columns = 7, perfCache, rowHeight = 40 }) {
           data={data}
           rowKey="id"
           rowHeight={rowHeight}
-          orderNumber
-          striped
-          sortable
+          orderNumber={orderNumber}
+          striped={striped}
+          sortable={sortable}
           perfCache={perfCache}
+          onSort={onSort}
+          onSelectChange={onSelectChange}
         />
       </div>
     </div>
@@ -115,23 +128,78 @@ export default {
       description: "是否显式开启引用缓存优化，缺省关闭。",
       table: { category: "性能参数" },
     },
+    orderNumber: {
+      control: { type: "boolean" },
+      description: "是否显示序号列。",
+      table: { category: "表格属性" },
+    },
+    striped: {
+      control: { type: "boolean" },
+      description: "是否显示奇偶行间隔底色。",
+      table: { category: "表格属性" },
+    },
+    sortable: {
+      control: { type: "boolean" },
+      description: "是否允许点击列标题排序。",
+      table: { category: "表格属性" },
+    },
+    onSort: {
+      control: false,
+      description: "排序变化事件，参数为排序列配置和表格数据。",
+      table: { category: "事件" },
+    },
+    onSelectChange: {
+      control: false,
+      description: "选中行变化事件。",
+      table: { category: "事件" },
+    },
   },
 };
 
 export const VirtualScroll = {
   name: "虚拟滚动性能",
-  args: { rows: 50000, columns: 7, perfCache: false, rowHeight: 40 },
+  args: {
+    rows: 50000,
+    columns: 7,
+    perfCache: false,
+    rowHeight: 40,
+    orderNumber: true,
+    striped: true,
+    sortable: true,
+    onSort: fn(),
+    onSelectChange: fn(),
+  },
   render: (args) => <Playground {...args} />,
 };
 
 export const HundredThousandRows = {
   name: "10万行极限",
-  args: { rows: 100000, columns: 5, perfCache: false, rowHeight: 36 },
+  args: {
+    rows: 100000,
+    columns: 5,
+    perfCache: false,
+    rowHeight: 36,
+    orderNumber: true,
+    striped: true,
+    sortable: true,
+    onSort: fn(),
+    onSelectChange: fn(),
+  },
   render: (args) => <Playground {...args} />,
 };
 
 export const PerfCacheOn = {
   name: "perfCache开启对照（引用缓存优化）",
-  args: { rows: 50000, columns: 7, perfCache: true, rowHeight: 40 },
+  args: {
+    rows: 50000,
+    columns: 7,
+    perfCache: true,
+    rowHeight: 40,
+    orderNumber: true,
+    striped: true,
+    sortable: true,
+    onSort: fn(),
+    onSelectChange: fn(),
+  },
   render: (args) => <Playground {...args} />,
 };

@@ -117,10 +117,48 @@ class Demo extends React.Component {
         columns: columns,
       }
     }
+    handleHeaderCellClick = (key) => {
+      if (this.props.onHeaderCellClick) {
+        this.props.onHeaderCellClick(key)
+      } else {
+        alert('clicked the header cell ' + key)
+      }
+    }
     render() {
       let { columns, data } = this.state
+      let {
+        orderNumber = true,
+        bordered = true,
+        showHeader = true,
+        headerBgColor = '#eaeaea',
+      } = this.props
+      const enhanceHeaderCell = (col) => {
+        let next = { ...col }
+        if (col.key === 'id' || col.key === 'column-group-1' || col.key === 'column-4') {
+          next.onHeaderCell = () => ({
+            style: {
+              backgroundColor: headerBgColor,
+            },
+            onClick: () => {
+              this.handleHeaderCellClick(col.key)
+            },
+          })
+        }
+        if (col.children) {
+          next.children = col.children.map(enhanceHeaderCell)
+        }
+        return next
+      }
+      let renderedColumns = columns.map(enhanceHeaderCell)
       return (
-        <div style={{ height: 400 }}><Table rowKey="id" columns={columns} data={data} orderNumber={true} /></div>
+        <div style={{ height: 400 }}><Table
+          rowKey="id"
+          columns={renderedColumns}
+          data={data}
+          orderNumber={orderNumber}
+          bordered={bordered}
+          showHeader={showHeader}
+        /></div>
       )
     }
   }

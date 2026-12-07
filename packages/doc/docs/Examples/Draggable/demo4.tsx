@@ -97,11 +97,13 @@ export default class Demo extends React.Component<any, any> {
   }
 
   dragHandleRender() {
-    return 'D';
+    let { dragHandleText = 'D' } = this.props;
+    return dragHandleText;
   }
 
   render() {
     let { columns, data } = this.state;
+    let { useDragHandle = true, allowDragLevel = true } = this.props;
 
     return (
       <div style={{ height: 400 }}>
@@ -109,7 +111,8 @@ export default class Demo extends React.Component<any, any> {
           rowKey="id"
           columns={columns}
           data={data}
-          useDragHandle={true}
+          useDragHandle={useDragHandle}
+          allowDragLevel={allowDragLevel}
           dragHandleRender={this.dragHandleRender.bind(this)}
           onDragBegin={this.onDragBegin.bind(this)}
           onDragEnd={this.onDragEnd.bind(this)}

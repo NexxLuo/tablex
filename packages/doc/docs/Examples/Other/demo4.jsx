@@ -70,18 +70,26 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      selectMode = 'single',
+      orderNumber = false,
+      frozenRowHeight = 40,
+      frozenTopCount = 2,
+      frozenBottomCount = 2,
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
-        selectMode="single"
-        orderNumber={false}
+        selectMode={selectMode}
+        orderNumber={orderNumber}
+        onSelectChange={this.props.onSelectChange}
         frozenRender={{
-          rowHeight: 40,
+          rowHeight: frozenRowHeight,
           rowKey: 'id',
-          top: [data[0], data[1]],
-          bottom: [data[0], data[1]],
+          top: data.slice(0, frozenTopCount),
+          bottom: data.slice(0, frozenBottomCount),
           cellRender: (value, row, index, extra) => {
             return value
           },

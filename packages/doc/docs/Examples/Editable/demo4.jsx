@@ -157,17 +157,30 @@ class Demo extends React.PureComponent {
   }
 
   onEditSave(changedRows, newData, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newData, type)
+    }
     this.setState({
       data: newData,
     })
   }
 
   complete() {
-    this.refs['etable'].completeEdit()
+    let result = this.refs['etable'].completeEdit()
+    if (this.props.onComplete) {
+      this.props.onComplete(result)
+    }
   }
 
   render() {
     let { data, count } = this.state
+    let {
+      editable = true,
+      defaultAddCount = 1,
+      isAppend = true,
+      alwaysValidate = true,
+      validateTrigger = 'onChange',
+    } = this.props
 
     return (
       <div>
@@ -187,12 +200,13 @@ class Demo extends React.PureComponent {
             ref="etable"
             columns={this.columns}
             dataSource={data}
-            editable={true}
-            defaultAddCount={1}
+            editable={editable}
+            defaultAddCount={defaultAddCount}
             onEditSave={this.onEditSave.bind(this)}
-            isAppend={true}
-            alwaysValidate={true}
-            validateTrigger="onChange"
+            onCancel={this.props.onCancel}
+            isAppend={isAppend}
+            alwaysValidate={alwaysValidate}
+            validateTrigger={validateTrigger}
             rowKey="id"
           ></Table>
         </div>

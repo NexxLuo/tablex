@@ -100,13 +100,15 @@ export default class Demo extends React.Component<any,any> {
   
   render() {
   let { columns, data } = this.state;
+  let { useDragHandle = true, allowDragLevel = true } = this.props;
   
       return (
         <div style={{ height: 400 }}><DraggableTable
           rowKey="id"
           columns={columns}
           data={data}
-          useDragHandle={true}
+          useDragHandle={useDragHandle}
+          allowDragLevel={allowDragLevel}
           onDragBegin={this.onDragBegin.bind(this)}
           onDragEnd={this.onDragEnd.bind(this)}
           onDrop={this.onDrop.bind(this)}

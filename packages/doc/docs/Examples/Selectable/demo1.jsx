@@ -70,15 +70,23 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      type = 'none',
+      orderNumber = false,
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
+        onSelectChange={this.props.onSelectChange}
         rowSelection={{
-          type: 'none',
+          type: type,
+          onSelect: this.props.onSelect,
+          onCheck: this.props.onCheck,
+          onChange: this.props.onChange,
         }}
-        orderNumber={false}
+        orderNumber={orderNumber}
       /></div>
     )
   }

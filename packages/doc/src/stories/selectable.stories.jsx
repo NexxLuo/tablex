@@ -17,7 +17,46 @@ export default {
 
 export const Demo1 = {
   name: "无选择",
-  render: () => React.createElement(demo1),
+  args: {
+    type: "none",
+    orderNumber: false,
+    onSelectChange: fn(),
+    onSelect: fn(),
+    onCheck: fn(),
+    onChange: fn(),
+  },
+  argTypes: {
+    type: {
+      control: "select",
+      options: ["none", "radio", "checkbox"],
+      description: "rowSelection.type：选择框类型，none 表示不启用行选择。",
+    },
+    orderNumber: {
+      control: "boolean",
+      description: "是否显示序号列。",
+    },
+    onSelectChange: {
+      control: false,
+      description: "选中行变化时触发，参数为选中键、选中行、触发行键及附加信息。",
+      table: { category: "Events" },
+    },
+    onSelect: {
+      control: false,
+      description: "选中单行时触发，参数为当前行、选中状态、已选行及半选信息。",
+      table: { category: "Events" },
+    },
+    onCheck: {
+      control: false,
+      description: "复选状态变化时触发，参数为当前行、勾选状态、已勾选行及半选信息。",
+      table: { category: "Events" },
+    },
+    onChange: {
+      control: false,
+      description: "勾选结果变化时触发，参数为勾选键、勾选行及半选信息。",
+      table: { category: "Events" },
+    },
+  },
+  render: (args) => React.createElement(demo1, args),
 };
 
 export const Demo2 = {

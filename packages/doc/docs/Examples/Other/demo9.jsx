@@ -28,6 +28,30 @@ class Demo extends React.Component {
 
     this.state = {
       data: data,
+      hideColumn: !!props.hideIdColumn,
+      columnWidth: props.column1Width || 100,
+      columnFixed:
+        props.column2Fixed && props.column2Fixed !== 'none'
+          ? props.column2Fixed
+          : false,
+    }
+  }
+  componentDidUpdate(prevProps) {
+    let nextState = {}
+    if (prevProps.hideIdColumn !== this.props.hideIdColumn) {
+      nextState.hideColumn = !!this.props.hideIdColumn
+    }
+    if (prevProps.column1Width !== this.props.column1Width) {
+      nextState.columnWidth = this.props.column1Width || 100
+    }
+    if (prevProps.column2Fixed !== this.props.column2Fixed) {
+      nextState.columnFixed =
+        this.props.column2Fixed && this.props.column2Fixed !== 'none'
+          ? this.props.column2Fixed
+          : false
+    }
+    if (Object.keys(nextState).length > 0) {
+      this.setState(nextState)
     }
   }
   getColumns() {
@@ -95,14 +119,16 @@ class Demo extends React.Component {
   }
   render() {
     let { data } = this.state
+    let { orderNumber = true, selectMode = 'multiple' } = this.props
     let columns = this.getColumns()
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
-        selectMode="multiple"
-        orderNumber={true}
+        selectMode={selectMode}
+        orderNumber={orderNumber}
+        onSelectChange={this.props.onSelectChange}
         header={() => {
           return (
             <div>

@@ -102,6 +102,13 @@ class Demo extends React.Component {
   }
   render() {
     let { data } = this.state
+    let {
+      expandRowHeight = 200,
+      autoRowHeight = false,
+      orderNumber = true,
+      expandOnRowClick = false,
+      selectMode = 'multiple',
+    } = this.props
     let columns = this.getColumns()
     return (
       <div style={{ height: 400 }}><Table
@@ -109,10 +116,14 @@ class Demo extends React.Component {
         columns={columns}
         ref="table"
         data={data}
-        selectMode="multiple"
-        autoRowHeight={false}
-        orderNumber={true}
-        expandRowHeight={200}
+        selectMode={selectMode}
+        autoRowHeight={autoRowHeight}
+        orderNumber={orderNumber}
+        expandOnRowClick={expandOnRowClick}
+        expandRowHeight={expandRowHeight}
+        onSelectChange={this.props.onSelectChange}
+        onExpand={this.props.onExpand}
+        onExpandedRowsChange={this.props.onExpandedRowsChange}
         expandedRowRender={this.expandedRowRender.bind(this)}
       /></div>
     )

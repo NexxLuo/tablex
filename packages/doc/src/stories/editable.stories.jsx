@@ -89,7 +89,55 @@ export const Demo3 = {
 
 export const Demo4 = {
   name: "数据联动",
-  render: () => React.createElement(demo4),
+  args: {
+    editable: true,
+    defaultAddCount: 1,
+    isAppend: true,
+    alwaysValidate: true,
+    validateTrigger: "onChange",
+    onEditSave: fn(),
+    onComplete: fn(),
+    onCancel: fn(),
+  },
+  argTypes: {
+    editable: {
+      control: "boolean",
+      description: "是否启用表格编辑功能。",
+    },
+    defaultAddCount: {
+      control: { type: "number", min: 1, max: 10, step: 1 },
+      description: "点击新增按钮时默认追加的行数。",
+    },
+    isAppend: {
+      control: "boolean",
+      description: "新增行时是否追加到表格末尾。",
+    },
+    alwaysValidate: {
+      control: "boolean",
+      description: "是否始终执行校验。",
+    },
+    validateTrigger: {
+      control: "select",
+      options: ["onChange", "onBlur", "onSave"],
+      description: "触发单元格校验的时机。",
+    },
+    onEditSave: {
+      control: false,
+      description: "保存编辑时触发，记录变更行、最新数据和编辑类型。",
+      table: { category: "Events" },
+    },
+    onComplete: {
+      control: false,
+      description: "点击「完成」按钮调用 completeEdit 时触发。",
+      table: { category: "Events" },
+    },
+    onCancel: {
+      control: false,
+      description: "取消编辑时触发。",
+      table: { category: "Events" },
+    },
+  },
+  render: (args) => React.createElement(demo4, args),
 };
 
 export const Demo5 = {
@@ -187,6 +235,67 @@ export const Demo8 = {
 
 export const Demo9 = {
   name: "大数据量树形数据编辑",
-  render: () => React.createElement(demo9),
+  args: {
+    editable: true,
+    selectMode: "multiple",
+    checkStrictly: false,
+    validateTrigger: "onChange",
+    isAppend: true,
+    onEditSave: fn(),
+    onSelectChange: fn(),
+    onExpand: fn(),
+    onExpandedRowsChange: fn(),
+    onMenuClick: fn(),
+  },
+  argTypes: {
+    editable: {
+      control: "boolean",
+      description: "是否启用表格编辑功能。",
+    },
+    selectMode: {
+      control: "select",
+      options: ["multiple", "single", "none"],
+      description: "行选择模式。",
+    },
+    checkStrictly: {
+      control: "boolean",
+      description: "树形选择时父子节点是否级联勾选。",
+    },
+    validateTrigger: {
+      control: "select",
+      options: ["onChange", "onBlur", "onSave"],
+      description: "触发单元格校验的时机。",
+    },
+    isAppend: {
+      control: "boolean",
+      description: "新增行时是否追加到表格末尾。",
+    },
+    onEditSave: {
+      control: false,
+      description: "保存编辑时触发，参数为变更行、最新数据和编辑类型。",
+      table: { category: "Events" },
+    },
+    onSelectChange: {
+      control: false,
+      description: "选中行变化时触发，参数为选中键、选中行及触发行信息。",
+      table: { category: "Events" },
+    },
+    onExpand: {
+      control: false,
+      description: "单行展开或收起时触发，参数为展开状态和当前行数据。",
+      table: { category: "Events" },
+    },
+    onExpandedRowsChange: {
+      control: false,
+      description: "展开行键集合变化时触发，参数为当前展开的键数组。",
+      table: { category: "Events" },
+    },
+    onMenuClick: {
+      control: false,
+      description: "点击右键菜单项时触发，参数为菜单项 key 和对应行数据。",
+      table: { category: "Events" },
+    },
+  },
+  render: (args) => React.createElement(demo9, args),
 };
 

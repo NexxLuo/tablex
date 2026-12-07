@@ -121,8 +121,41 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      orderNumber = true,
+      bordered = true,
+      headerRowHeight = 40,
+      col5RowSpan = 2,
+      col6ColSpan = 2,
+      sortable = false,
+    } = this.props
+    let renderedColumns = columns.map((col) => {
+      if (col.key === 'column-5') {
+        return { ...col, rowSpan: col5RowSpan }
+      }
+      if (col.key === 'column-6' && col.children) {
+        return {
+          ...col,
+          children: col.children.map((child) =>
+            child.key === 'column-6-1'
+              ? { ...child, colSpan: col6ColSpan }
+              : child,
+          ),
+        }
+      }
+      return col
+    })
     return (
-      <div style={{ height: 400 }}><Table rowKey="id" columns={columns} data={data} orderNumber={true} /></div>
+      <div style={{ height: 400 }}><Table
+        rowKey="id"
+        columns={renderedColumns}
+        data={data}
+        orderNumber={orderNumber}
+        bordered={bordered}
+        headerRowHeight={headerRowHeight}
+        sortable={sortable}
+        onSort={this.props.onSort}
+      /></div>
     )
   }
 }

@@ -70,22 +70,32 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      selectMode = 'multiple',
+      orderNumber = true,
+      summaryTitle = '合计:',
+      summaryCol1Type = 'min',
+      summaryCol2Type = 'max',
+      summaryCol3Type = 'sum',
+      summaryCol4Type = 'avg',
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
-        selectMode="multiple"
-        orderNumber={true}
+        selectMode={selectMode}
+        orderNumber={orderNumber}
+        onSelectChange={this.props.onSelectChange}
         summary={{
           style: { border: 'none' },
-          title: { text: '合计:', column: 'id' },
+          title: { text: summaryTitle, column: 'id' },
           data: [
             {
-              'column-1': 'min',
-              'column-2': 'max',
-              'column-3': 'sum',
-              'column-4': 'avg',
+              'column-1': summaryCol1Type,
+              'column-2': summaryCol2Type,
+              'column-3': summaryCol3Type,
+              'column-4': summaryCol4Type,
             },
           ],
           render: (value, dataIndex, type, index) => {

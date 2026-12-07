@@ -6,6 +6,7 @@
  * 所有操作耗时在 UI 上打点，并在 console 输出明细
  */
 import React, { useMemo, useRef, useState } from "react";
+import { fn } from "storybook/test";
 import { Input, InputNumber } from "antd";
 import "antd/dist/antd.css";
 import Table from "tablex";
@@ -60,7 +61,13 @@ const ControlledNumberEditor = (value, row, index, onChange, ins, extra) => (
   />
 );
 
-function EditPerfPlayground({ rows = 5000 }) {
+function EditPerfPlayground({
+  rows = 5000,
+  perfCache = true,
+  editable = true,
+  onEditSave,
+  onSelectChange,
+}) {
   const [data, setData] = useState(() => makeData(rows));
   const [editAll, setEditAll] = useState(false);
   const [log, setLog] = useState([]);
@@ -135,6 +142,9 @@ function EditPerfPlayground({ rows = 5000 }) {
     if (typeof window !== "undefined") {
       window.__onEditSaveFired = (window.__onEditSaveFired || 0) + 1;
     }
+    if (onEditSave) {
+      onEditSave(changedRows, newRows, editType);
+    }
     setEditAll(false);
     return false; // 保留数据不动，纯测性能
   };
@@ -164,12 +174,12 @@ function EditPerfPlayground({ rows = 5000 }) {
             columns={columns}
             data={data}
             rowKey="id"
-            editable
-            perfCache
+            editable={editable}
+            perfCache={perfCache}
             editAll={editAll}
             editTools={["edit", "add"]}
             onEditSave={onSave}
-            onSelectChange={() => {}}
+            onSelectChange={onSelectChange || (() => {})}
             pagination={{ showSizeChanger: true, pageSizeOptions: ["10", "50", "100", "500"] }}
           />
         </div>
@@ -198,17 +208,49 @@ export default {
       description: "生成的数据行数。",
       table: { category: "性能参数" },
     },
+    perfCache: {
+      control: { type: "boolean" },
+      description: "是否开启引用缓存优化。",
+      table: { category: "性能参数" },
+    },
+    editable: {
+      control: { type: "boolean" },
+      description: "是否启用表格编辑功能。",
+      table: { category: "表格属性" },
+    },
+    onEditSave: {
+      control: false,
+      description: "保存编辑时触发，参数为变更行、最新数据和编辑类型。",
+      table: { category: "事件" },
+    },
+    onSelectChange: {
+      control: false,
+      description: "选中行变化时触发。",
+      table: { category: "事件" },
+    },
   },
 };
 
 export const EditFiveThousandRows = {
   name: "编辑性能 5000 行",
-  args: { rows: 5000 },
+  args: {
+    rows: 5000,
+    perfCache: true,
+    editable: true,
+    onEditSave: fn(),
+    onSelectChange: fn(),
+  },
   render: args => <EditPerfPlayground key={args.rows} {...args} />,
 };
 
 export const EditFiftyThousandRows = {
   name: "编辑性能 5 万行",
-  args: { rows: 50000 },
+  args: {
+    rows: 50000,
+    perfCache: true,
+    editable: true,
+    onEditSave: fn(),
+    onSelectChange: fn(),
+  },
   render: args => <EditPerfPlayground key={args.rows} {...args} />,
 };

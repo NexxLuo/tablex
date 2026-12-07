@@ -84,14 +84,23 @@ class Demo extends React.Component {
     }
     render() {
       let { columns, data } = this.state
+      let {
+        indentSize = 20,
+        expandOnRowClick = false,
+        checkStrictly = false,
+        orderNumber = false,
+      } = this.props
       return (
         <div style={{ height: 400 }}><Table
           rowKey="id"
           columns={columns}
           data={data}
           selectMode="multiple"
-          orderNumber={false}
-          checkStrictly={false}
+          indentSize={indentSize}
+          expandOnRowClick={expandOnRowClick}
+          orderNumber={orderNumber}
+          checkStrictly={checkStrictly}
+          onSelectChange={this.props.onSelectChange}
           onExpandedRowsChange={this.props.onExpandedRowsChange}
           onExpand={this.props.onExpand}
         /></div>

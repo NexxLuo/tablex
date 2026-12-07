@@ -58,8 +58,32 @@ class Demo extends React.Component {
     }
     render() {
       let { columns, data } = this.state
+      let {
+        orderNumber = true,
+        customTitleText = 'titleRender',
+        customTitleColor = '#ccc',
+        sortable = false,
+      } = this.props
+      let renderedColumns = columns.map((col) => {
+        if (col.key === 'id') {
+          return {
+            ...col,
+            titleRender: () => (
+              <span style={{ color: customTitleColor }}>{customTitleText}</span>
+            ),
+          }
+        }
+        return col
+      })
       return (
-        <div style={{ height: 400 }}><Table rowKey="id" columns={columns} data={data} orderNumber={true} /></div>
+        <div style={{ height: 400 }}><Table
+          rowKey="id"
+          columns={renderedColumns}
+          data={data}
+          orderNumber={orderNumber}
+          sortable={sortable}
+          onSort={this.props.onSort}
+        /></div>
       )
     }
   }
