@@ -162,6 +162,10 @@ let AreaSelect = function() {
     }
   };
 
+  let onWindowMouseUp = () => {
+    this.end();
+  };
+
   this.begin = function(e, key) {
     if (key) {
       this.beginKey = key;
@@ -173,6 +177,7 @@ let AreaSelect = function() {
     if (key) {
       window.addEventListener("mousemove", move);
       window.addEventListener("selectstart", preventSelect);
+      window.addEventListener("mouseup", onWindowMouseUp);
     }
 
     return this;
@@ -198,8 +203,9 @@ let AreaSelect = function() {
 
     window.removeEventListener("mousemove", move);
     window.removeEventListener("selectstart", preventSelect);
-    if (el) {
-      document.body.removeChild(el);
+    window.removeEventListener("mouseup", onWindowMouseUp);
+    if (el && el.parentNode) {
+      el.parentNode.removeChild(el);
     }
 
     el = null;
@@ -304,6 +310,14 @@ let AreaSelect = function() {
 
   this.hasShiftKeyDown = function() {
     return hasShiftKeyDown;
+  };
+
+  this.destroy = function() {
+    this.end();
+    shiftStartIndex = -1;
+    hasShiftKeyDown = false;
+    window.removeEventListener("keydown", keydown);
+    window.removeEventListener("keyup", keyup);
   };
 };
 

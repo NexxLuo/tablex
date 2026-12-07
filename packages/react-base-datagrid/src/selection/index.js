@@ -2132,8 +2132,33 @@ class SelectionGrid extends Component {
     }
   }
 
+  syncAreaSelector() {
+    let areaSelectEnabled = getRowSelectionFromProps(
+      this.props,
+      "areaSelectEnabled"
+    );
+    if (areaSelectEnabled === true) {
+      if (!this.AreaSelector) {
+        this.AreaSelector = new AreaSelect();
+      }
+    } else if (this.AreaSelector) {
+      if (typeof this.AreaSelector.destroy === "function") {
+        this.AreaSelector.destroy();
+      }
+      this.AreaSelector = null;
+    }
+  }
+
   componentDidUpdate() {
     this.syncSelectionSignals();
+    this.syncAreaSelector();
+  }
+
+  componentWillUnmount() {
+    if (this.AreaSelector && typeof this.AreaSelector.destroy === "function") {
+      this.AreaSelector.destroy();
+    }
+    this.AreaSelector = null;
   }
 
   render() {

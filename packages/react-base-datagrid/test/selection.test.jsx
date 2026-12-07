@@ -77,4 +77,81 @@ describe("selection（signal 直达重渲）", () => {
       expect(selected.length).toBe(10);
     });
   });
+
+  it("rowSelection.areaSelectEnabled 动态切换立即生效", async () => {
+    const data = makeData(10);
+    const onChange = vi.fn();
+    const { container, rerender } = render(
+      <DataGrid
+        rowKey="id"
+        columns={columns}
+        data={data}
+        rowSelection={{
+          type: "checkbox",
+          areaSelectEnabled: true,
+          onChange
+        }}
+        __testHeight={400}
+      />
+    );
+    await waitFor(() =>
+      expect(container.querySelectorAll(".tablex-table-row").length).toBeGreaterThan(0)
+    );
+
+    const dragSelect = (fromIdx, toIdx) => {
+      const fromRow = container.querySelector(`[data-rowindex="${fromIdx}"]`);
+      const toRow = container.querySelector(`[data-rowindex="${toIdx}"]`);
+      const fromCell = fromRow.querySelector(".tablex-table-row-cell");
+      fireEvent.mouseDown(fromCell, { clientX: 20, clientY: 100 });
+      fireEvent.mouseMove(window, { clientX: 20, clientY: 220 });
+      fireEvent.mouseUp(toRow, { clientX: 20, clientY: 220 });
+    };
+
+    // areaSelectEnabled=true：拖拽勾选 0~2 行
+    dragSelect(0, 2);
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled();
+      const [keys] = onChange.mock.calls[onChange.mock.calls.length - 1];
+      expect(keys).toEqual(["row-0", "row-1", "row-2"]);
+    });
+
+    // 动态关闭 areaSelectEnabled=false：拖拽不再触发区域勾选
+    onChange.mockClear();
+    rerender(
+      <DataGrid
+        rowKey="id"
+        columns={columns}
+        data={data}
+        rowSelection={{
+          type: "checkbox",
+          areaSelectEnabled: false,
+          onChange
+        }}
+        __testHeight={400}
+      />
+    );
+    dragSelect(4, 6);
+    expect(onChange).not.toHaveBeenCalled();
+
+    // 再次开启 areaSelectEnabled=true：拖拽恢复生效
+    rerender(
+      <DataGrid
+        rowKey="id"
+        columns={columns}
+        data={data}
+        rowSelection={{
+          type: "checkbox",
+          areaSelectEnabled: true,
+          onChange
+        }}
+        __testHeight={400}
+      />
+    );
+    dragSelect(4, 6);
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled();
+      const [keys] = onChange.mock.calls[onChange.mock.calls.length - 1];
+      expect(keys).toEqual(["row-0", "row-1", "row-2", "row-4", "row-5", "row-6"]);
+    });
+  });
 });

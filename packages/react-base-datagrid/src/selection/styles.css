@@ -156,4 +156,5 @@
   background-color: #aaccee;
   opacity: 0.4;
   z-index: 99999;
+  pointer-events: none;
 }
