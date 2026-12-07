@@ -124,7 +124,11 @@ class Demo extends Component {
     });
   }
 
-  onSortEnd({ newIndex, oldIndex }) {
+  onSortEnd(sortEvent) {
+    if (this.props.onSortEnd) {
+      this.props.onSortEnd(sortEvent);
+    }
+    const { newIndex, oldIndex } = sortEvent;
     this.setState(({ data }) => ({
       data: arrayMove(data, oldIndex, newIndex)
     }));
@@ -148,7 +152,7 @@ class Demo extends Component {
         lockAxis="y"
         onSortEnd={this.onSortEnd.bind(this)}
         validateTrigger="onChange"
-        distance={10}
+        distance={this.props.distance ?? 10}
         helperClass="tablex-row-dragging"
         getContainer={this.getContainer.bind(this)}
       /></div>

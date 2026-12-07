@@ -190,17 +190,25 @@ function EditPerfPlayground({ rows = 5000 }) {
 
 export default {
   title: "性能测试场/编辑性能",
+  component: EditPerfPlayground,
   parameters: { layout: "fullscreen" },
+  argTypes: {
+    rows: {
+      control: { type: "number", min: 1000, max: 50000, step: 1000 },
+      description: "生成的数据行数。",
+      table: { category: "性能参数" },
+    },
+  },
 };
 
 export const EditFiveThousandRows = {
   name: "编辑性能 5000 行",
   args: { rows: 5000 },
-  render: args => <EditPerfPlayground {...args} />,
+  render: args => <EditPerfPlayground key={args.rows} {...args} />,
 };
 
 export const EditFiftyThousandRows = {
   name: "编辑性能 5 万行",
   args: { rows: 50000 },
-  render: args => <EditPerfPlayground {...args} />,
+  render: args => <EditPerfPlayground key={args.rows} {...args} />,
 };

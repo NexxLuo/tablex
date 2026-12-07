@@ -105,6 +105,9 @@ class Demo extends React.PureComponent {
     ]
   }
   onEditSave(changedRows, newData, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newData, type)
+    }
     this.setState({
       data: newData,
     })
@@ -116,6 +119,14 @@ class Demo extends React.PureComponent {
 
   render() {
     let { data, count } = this.state
+    let {
+      defaultAddCount = 1,
+      editToolsConfig = {
+        position: 'top',
+        editText: '自定义编辑按钮及图标',
+        editIcon: 'message',
+      },
+    } = this.props
 
     let tools = [
       'add',
@@ -137,17 +148,13 @@ class Demo extends React.PureComponent {
         columns={this.columns}
         dataSource={data}
         editable={true}
-        defaultAddCount={1}
+        defaultAddCount={defaultAddCount}
         onEditSave={this.onEditSave.bind(this)}
         isAppend={true}
         alwaysValidate={true}
         validateTrigger="onChange"
         editTools={tools}
-        editToolsConfig={{
-          position: 'top',
-          editText: '自定义编辑按钮及图标',
-          editIcon: 'message',
-        }}
+        editToolsConfig={editToolsConfig}
         rowKey="id"
       ></Table></div>
     )

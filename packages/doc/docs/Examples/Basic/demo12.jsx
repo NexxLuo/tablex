@@ -55,19 +55,26 @@ class Demo extends React.Component {
     }
     render() {
       let { columns, data } = this.state
+      let {
+        indentSize = 30,
+        showHeader = false,
+        bordered = false,
+        striped = false,
+        hoverable = false,
+      } = this.props
       return (
         <div style={{ height: 400 }}><Table
           rowKey="id"
           columns={columns}
           data={data}
-          indentSize={30}
+          indentSize={indentSize}
           selectMode="none"
           orderNumber={false}
           checkStrictly={false}
-          showHeader={false}
-          bordered={false}
-          striped={false}
-          hoverable={false}
+          showHeader={showHeader}
+          bordered={bordered}
+          striped={striped}
+          hoverable={hoverable}
         /></div>
       )
     }

@@ -1,5 +1,6 @@
 /* 由 dumi demo 批量生成的 stories —— 源文件: docs/Examples/Draggable，分组与标题继承自 dumi 文档 */
 import React from "react";
+import { fn } from "storybook/test";
 
 import demo1 from "../../docs/Examples/Draggable/demo1.tsx";
 import demo2 from "../../docs/Examples/Draggable/demo2.tsx";
@@ -9,33 +10,100 @@ import demo5 from "../../docs/Examples/Draggable/demo5.tsx";
 import demo6 from "../../docs/Examples/Draggable/demo6.tsx";
 import demo7 from "../../docs/Examples/Draggable/demo7.tsx";
 
+const dragEventArgTypes = {
+  onDragBegin: {
+    control: false,
+    description: "拖动开始时触发",
+    table: { category: "Events" },
+  },
+  onDragEnd: {
+    control: false,
+    description: "拖动结束时触发",
+    table: { category: "Events" },
+  },
+  onDrop: {
+    control: false,
+    description: "拖动元素放置时触发",
+    table: { category: "Events" },
+  },
+  onDragComplete: {
+    control: false,
+    description: "拖动放置完成并更新数据后触发",
+    table: { category: "Events" },
+  },
+};
+
+const createDragEventArgs = () => ({
+  onDragBegin: fn(),
+  onDragEnd: fn(),
+  onDrop: fn(),
+  onDragComplete: fn(),
+});
+
 export default {
   title: "拖动表格",
 };
 
 export const Demo1 = {
   name: "仅拖动排序",
-  render: () => React.createElement(demo1),
+  args: {
+    allowDragLevel: false,
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    allowDragLevel: {
+      control: "boolean",
+      description: "是否允许拖动到其他行内部以改变层级",
+    },
+    ...dragEventArgTypes,
+  },
+  render: (args) => React.createElement(demo1, args),
 };
 
 export const Demo2 = {
   name: "可改变层级",
-  render: () => React.createElement(demo2),
+  args: {
+    allowDragLevel: true,
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    allowDragLevel: {
+      control: "boolean",
+      description: "是否允许拖动到其他行内部以改变层级",
+    },
+    ...dragEventArgTypes,
+  },
+  render: (args) => React.createElement(demo2, args),
 };
 
 export const Demo3 = {
   name: "拖拽元素",
-  render: () => React.createElement(demo3),
+  args: createDragEventArgs(),
+  argTypes: dragEventArgTypes,
+  render: (args) => React.createElement(demo3, args),
 };
 
 export const Demo4 = {
   name: "自定义拖拽元素",
-  render: () => React.createElement(demo4),
+  args: createDragEventArgs(),
+  argTypes: dragEventArgTypes,
+  render: (args) => React.createElement(demo4, args),
 };
 
 export const Demo5 = {
   name: "拖拽元素选择器",
-  render: () => React.createElement(demo5),
+  args: {
+    dragHandleSelector: ".customDragHandle",
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    dragHandleSelector: {
+      control: "text",
+      description: "当前行内拖动把手元素的 CSS 选择器",
+    },
+    ...dragEventArgTypes,
+  },
+  render: (args) => React.createElement(demo5, args),
 };
 
 export const Demo6 = {
@@ -45,6 +113,23 @@ export const Demo6 = {
 
 export const Demo7 = {
   name: "结合表格编辑",
-  render: () => React.createElement(demo7),
+  args: {
+    useDragHandle: true,
+    onEditSave: fn(),
+    ...createDragEventArgs(),
+  },
+  argTypes: {
+    useDragHandle: {
+      control: "boolean",
+      description: "是否使用独立的拖动按钮列",
+    },
+    onEditSave: {
+      control: false,
+      description: "编辑保存时触发，参数包含变更行、新数据和编辑类型",
+      table: { category: "Events" },
+    },
+    ...dragEventArgTypes,
+  },
+  render: (args) => React.createElement(demo7, args),
 };
 

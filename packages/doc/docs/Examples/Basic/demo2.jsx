@@ -70,8 +70,9 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state;
+    let { orderNumber = true } = this.props;
     return (
-      <div style={{ height: 400 }}><Table rowKey="id" columns={columns} data={data} orderNumber={true} /></div>
+      <div style={{ height: 400 }}><Table rowKey="id" columns={columns} data={data} orderNumber={orderNumber} /></div>
     );
   }
 }

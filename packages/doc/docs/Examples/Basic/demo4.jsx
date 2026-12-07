@@ -70,17 +70,21 @@ class Demo extends React.Component {
     }
     render() {
       let { columns, data } = this.state
+      let { rowHeight = 'preset' } = this.props
+      if (rowHeight === 'preset') {
+        rowHeight = (row, index) => {
+          if (index % 2 === 0) {
+            return 80
+          }
+          return 30
+        }
+      }
       return (
         <div style={{ height: 400 }}><Table
           rowKey="id"
           columns={columns}
           data={data}
-          rowHeight={(row, index) => {
-            if (index % 2 === 0) {
-              return 80
-            }
-            return 30
-          }}
+          rowHeight={rowHeight}
         /></div>
       )
     }

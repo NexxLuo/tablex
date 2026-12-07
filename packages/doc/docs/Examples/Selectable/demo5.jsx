@@ -70,35 +70,34 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data, current, pageSize, total } = this.state
+    let {
+      disabledCheckedKeys = [
+        'Row0-Col0',
+        'Row1-Col0',
+        'Row2-Col0',
+        'Row3-Col0',
+        'Row4-Col0',
+      ],
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
+        onSelectChange={this.props.onSelectChange}
         rowSelection={{
           type: 'checkbox',
           selectType: 'none',
-          disabledCheckedKeys: [
-            'Row0-Col0',
-            'Row1-Col0',
-            'Row2-Col0',
-            'Row3-Col0',
-            'Row4-Col0',
-          ],
+          disabledCheckedKeys: disabledCheckedKeys,
           getCheckboxProps: function(row) {
             let attr = {}
-            let disabledCheckedKeys = [
-              'Row0-Col0',
-              'Row1-Col0',
-              'Row2-Col0',
-              'Row3-Col0',
-              'Row4-Col0',
-            ]
             if (disabledCheckedKeys.indexOf(row.id) > -1) {
               attr.disabled = true
             }
             return attr
           },
+          onCheck: this.props.onCheck,
+          onChange: this.props.onChange,
         }}
       /></div>
     )

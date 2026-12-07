@@ -72,34 +72,53 @@ class Demo extends React.Component {
       }
     }
     onPageChange(pageIndex, pageSize) {
+      if (typeof this.props.onPageChange === 'function') {
+        this.props.onPageChange(pageIndex, pageSize)
+      }
       this.setState({
         current: pageIndex,
         pageSize,
       })
     }
     onRefresh(pageIndex, pageSize) {
+      if (typeof this.props.onRefresh === 'function') {
+        this.props.onRefresh(pageIndex, pageSize)
+      }
       this.setState({
         current: pageIndex,
         pageSize,
       })
     }
+    onSelectChange(a, b, c, d) {
+      if (typeof this.props.onSelectChange === 'function') {
+        this.props.onSelectChange(a, b, c, d)
+      }
+      console.log('onSelectChange rows2:', a, b, c)
+      return true
+    }
     render() {
       let { columns, data, current, pageSize, total } = this.state
+      let {
+        showSizeChanger = true,
+        showQuickJumper = false,
+        showRefresh = false,
+      } = this.props
       return (
         <div style={{ height: 400 }}><Table
           rowKey="id"
           columns={columns}
           selectMode="multiple"
           checkStrictly={true}
-          onSelectChange={function(a, b, c, d) {
-            console.log('onSelectChange rows2:', a, b, c)
-            return true
-          }}
+          onSelectChange={this.onSelectChange.bind(this)}
           data={data}
+          showRefresh={showRefresh}
+          onRefresh={this.onRefresh.bind(this)}
           pagination={{
             current,
             pageSize,
             total,
+            showSizeChanger,
+            showQuickJumper,
             onPageChange: this.onPageChange.bind(this),
             onRefresh: this.onRefresh.bind(this),
           }}

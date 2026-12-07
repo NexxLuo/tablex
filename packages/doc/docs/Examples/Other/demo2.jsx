@@ -70,17 +70,27 @@ class Demo extends React.Component {
     return null
   }
   onExpandedRowsChange(arr) {
+    if (this.props.onExpandedRowsChange) {
+      this.props.onExpandedRowsChange(arr)
+    }
     this.setState({ expandedRowKeys: arr })
+  }
+  onExpand(...args) {
+    if (this.props.onExpand) {
+      return this.props.onExpand(...args)
+    }
   }
   render() {
     let { columns, data } = this.state
+    let { expandRowHeight = 100 } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
-        expandRowHeight={100}
+        expandRowHeight={expandRowHeight}
         expandedRowRender={this.expandedRowRender.bind(this)}
         onExpandedRowsChange={this.onExpandedRowsChange.bind(this)}
+        onExpand={this.onExpand.bind(this)}
         data={data}
       /></div>
     )

@@ -70,14 +70,27 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      selectType = 'single',
+      showCheckbox = false,
+      checkOnSelect = true,
+      selectOnCheck = true,
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
+        onSelectChange={this.props.onSelectChange}
         rowSelection={{
           type: 'radio',
-          showCheckbox: false,
+          selectType: selectType,
+          showCheckbox: showCheckbox,
+          checkOnSelect: checkOnSelect,
+          selectOnCheck: selectOnCheck,
+          onSelect: this.props.onSelect,
+          onCheck: this.props.onCheck,
+          onChange: this.props.onChange,
         }}
         orderNumber={false}
       /></div>

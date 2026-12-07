@@ -70,8 +70,9 @@ class Demo extends React.Component {
     }
     render() {
       let { columns, data } = this.state
+      let { autoHeight = true } = this.props
       return (
-        <Table rowKey="id" columns={columns} autoHeight={true} data={data} />
+        <Table rowKey="id" columns={columns} autoHeight={autoHeight} data={data} />
       )
     }
   }

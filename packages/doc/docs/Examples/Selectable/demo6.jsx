@@ -83,10 +83,14 @@ class Demo extends React.Component {
     }
   }
   onSelectChange(a, b, c, d) {
+    if (this.props.onSelectChange) {
+      this.props.onSelectChange(a, b, c, d)
+    }
     console.log('onSelectChange:', a, b, c, d)
   }
   render() {
     let { columns, data } = this.state
+    let { checkStrictly = true } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
@@ -95,7 +99,7 @@ class Demo extends React.Component {
         onSelectChange={this.onSelectChange.bind(this)}
         rowSelection={{
           type: 'checkbox',
-          checkStrictly: true,
+          checkStrictly: checkStrictly,
         }}
       /></div>
     )

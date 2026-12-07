@@ -97,6 +97,9 @@ class Demo extends React.Component {
     };
   }
   onEditSave(changedRows, newData, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newData, type);
+    }
     console.log('onEditSave:', newData);
     return new Promise((resolve, reject) => {
       setTimeout(function () {
@@ -110,22 +113,30 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state;
+    let {
+      keyboardNavigation = true,
+      alwaysValidate = true,
+      hiddenToolsWhenEditting = ['delete'],
+      checkStrictly = false,
+      editTools = ['edit', 'add', 'delete'],
+      validateTrigger = 'onChange',
+    } = this.props;
     return (
       <div style={{ height: 400 }}>
         <Table
           rowKey="id"
           columns={columns}
-          validateTrigger="onChange"
+          validateTrigger={validateTrigger}
           data={data}
           editable={true}
-          keyboardNavigation={true}
-          alwaysValidate={true}
+          keyboardNavigation={keyboardNavigation}
+          alwaysValidate={alwaysValidate}
           isAppend={false}
           allowSaveEmpty={false}
           selectMode={'multiple'}
-          hiddenToolsWhenEditting={["delete"]}
-          checkStrictly={false}
-          editTools={['edit', 'add', 'delete']}
+          hiddenToolsWhenEditting={hiddenToolsWhenEditting}
+          checkStrictly={checkStrictly}
+          editTools={editTools}
           onEditSave={this.onEditSave.bind(this)}
         />
       </div>

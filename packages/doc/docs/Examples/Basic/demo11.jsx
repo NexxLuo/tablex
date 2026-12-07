@@ -92,6 +92,8 @@ class Demo extends React.Component {
           selectMode="multiple"
           orderNumber={false}
           checkStrictly={false}
+          onExpandedRowsChange={this.props.onExpandedRowsChange}
+          onExpand={this.props.onExpand}
         /></div>
       )
     }

@@ -83,11 +83,15 @@ class Demo extends React.Component {
           getCheckboxProps: function() {
             return { children: <span>check</span> }
           },
-          columnTitle: function({ onChange }) {
+          columnTitle: ({ onChange }) => {
             return (
               <Checkbox
                 onChange={e => {
-                  onChange(!e.target.checked)
+                  let checked = !e.target.checked
+                  if (this.props.onChange) {
+                    this.props.onChange(checked)
+                  }
+                  onChange(checked)
                 }}
               >
                 check

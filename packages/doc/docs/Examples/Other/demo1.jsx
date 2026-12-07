@@ -71,6 +71,9 @@ class Demo extends React.Component {
     };
   }
   loadChildrenData(row) {
+    if (this.props.loadChildrenData) {
+      this.props.loadChildrenData(row);
+    }
     if (row.children && row.children.length > 0) {
       return;
     }
@@ -87,6 +90,16 @@ class Demo extends React.Component {
       }, 500);
     });
   }
+  onExpandedRowsChange(...args) {
+    if (this.props.onExpandedRowsChange) {
+      return this.props.onExpandedRowsChange(...args);
+    }
+  }
+  onExpand(...args) {
+    if (this.props.onExpand) {
+      return this.props.onExpand(...args);
+    }
+  }
   render() {
     let { columns, data } = this.state;
     return (
@@ -98,6 +111,8 @@ class Demo extends React.Component {
           selectMode="multiple"
           orderNumber={true}
           loadChildrenData={this.loadChildrenData.bind(this)}
+          onExpandedRowsChange={this.onExpandedRowsChange.bind(this)}
+          onExpand={this.onExpand.bind(this)}
         />
       </div>
     );

@@ -84,15 +84,20 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let { areaSelectEnabled = true, checkStrictly = true } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         columns={columns}
         data={data}
+        onSelectChange={this.props.onSelectChange}
         rowSelection={{
-          areaSelectEnabled: true,
+          areaSelectEnabled: areaSelectEnabled,
           type: 'checkbox',
-          checkStrictly: true,
+          checkStrictly: checkStrictly,
+          onSelect: this.props.onSelect,
+          onCheck: this.props.onCheck,
+          onChange: this.props.onChange,
         }}
       /></div>
     )

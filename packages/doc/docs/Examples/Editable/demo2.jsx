@@ -154,6 +154,9 @@ class Demo extends React.Component {
     }
   }
   onEditSave(changedRows, newData, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newData, type)
+    }
     console.log('onEditSave:', newData)
     this.setState({
       data: newData,
@@ -164,18 +167,23 @@ class Demo extends React.Component {
   }
   render() {
     let { columns, data } = this.state
+    let {
+      editorNoBorder = true,
+      editAll = true,
+      validateTrigger = 'onChange',
+    } = this.props
     return (
       <div style={{ height: 400 }}><Table
         rowKey="id"
         ref="tableRef"
         columns={columns}
-        validateTrigger="onChange"
+        validateTrigger={validateTrigger}
         data={data}
-        editorNoBorder={true}
+        editorNoBorder={editorNoBorder}
         editable={true}
         selectMode={'multiple'}
         checkStrictly={false}
-        editAll={true}
+        editAll={editAll}
         editTools={['edit', 'add', 'delete']}
         onEditSave={this.onEditSave.bind(this)}
       /></div>

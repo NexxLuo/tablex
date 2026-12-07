@@ -197,9 +197,15 @@ class Demo extends React.Component {
     this.tableRef.current.api.editAll();
   }
   onEditComplete(modified) {
+    if (this.props.onComplete) {
+      this.props.onComplete(modified);
+    }
     console.log('onEditComplete:', modified);
   }
   onEditSave(changedRows, newRows, editType) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newRows, editType);
+    }
     console.log('onEditSave changedRows:', changedRows);
     console.log('onEditSave newRows:', newRows);
     console.log('onEditSave editType:', editType);
@@ -213,6 +219,11 @@ class Demo extends React.Component {
     console.log('getExpanded:', r);
   }
   render() {
+    let {
+      validateTrigger = 'onChange',
+      selectOnRowClick = false,
+      checkStrictly = false,
+    } = this.props;
     return (
       <div style={{ height: 400 }}>
         <Table
@@ -274,16 +285,16 @@ class Demo extends React.Component {
           isAppend={true}
           allowSaveEmpty={true}
           alwaysValidate={false}
-          validateTrigger="onChange"
+          validateTrigger={validateTrigger}
           ref={this.tableRef}
           rowKey="id"
           onComplete={this.onEditComplete.bind(this)}
           onEditSave={this.onEditSave.bind(this)}
           columns={this.columns}
           selectMode="multiple"
-          checkStrictly={false}
+          checkStrictly={checkStrictly}
           data={this.state.data}
-          selectOnRowClick={false}
+          selectOnRowClick={selectOnRowClick}
         />
       </div>
     );

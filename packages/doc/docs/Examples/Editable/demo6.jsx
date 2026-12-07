@@ -114,11 +114,15 @@ class Demo extends React.Component {
     this.refs.tb.api.addRows(arr, true, false)
   }
   onEditSave(changedRows, newRows, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newRows, type)
+    }
     this.setState({ data: newRows })
     console.log('onEditSave')
   }
   render() {
     let { columns, data } = this.state
+    let { ignoreEmptyRow = true } = this.props
     return (
       <div style={{ height: 400 }}>
         <Table
@@ -130,7 +134,7 @@ class Demo extends React.Component {
           loading={false}
           data={data}
           onEditSave={this.onEditSave.bind(this)}
-          ignoreEmptyRow={true}
+          ignoreEmptyRow={ignoreEmptyRow}
           isAppend={true}
           validateTrigger="onChange"
           editTools={[

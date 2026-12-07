@@ -73,7 +73,28 @@ export default class Demo extends React.Component<any,any> {
   
   }
   
+  onDragBegin(...args:any[]){
+    if (this.props.onDragBegin) {
+      return this.props.onDragBegin(...args);
+    }
+  }
+
+  onDragEnd(...args:any[]){
+    if (this.props.onDragEnd) {
+      return this.props.onDragEnd(...args);
+    }
+  }
+
+  onDrop(...args:any[]){
+    if (this.props.onDrop) {
+      return this.props.onDrop(...args);
+    }
+  }
+
   onDragComplete(result:any){
+    if (this.props.onDragComplete) {
+      this.props.onDragComplete(result);
+    }
   console.log("onDragComplete:",result)
   }
   
@@ -86,6 +107,9 @@ export default class Demo extends React.Component<any,any> {
           columns={columns}
           data={data}
           useDragHandle={true}
+          onDragBegin={this.onDragBegin.bind(this)}
+          onDragEnd={this.onDragEnd.bind(this)}
+          onDrop={this.onDrop.bind(this)}
           onDragComplete={this.onDragComplete.bind(this)}
         /></div>
       );

@@ -129,6 +129,9 @@ class Demo extends React.PureComponent {
     ]
   }
   onEditSave(changedRows, newData, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newData, type)
+    }
     this.setState({
       data: newData,
     })
@@ -136,6 +139,7 @@ class Demo extends React.PureComponent {
 
   render() {
     let { data, count } = this.state
+    let { readOnly = true } = this.props
 
     return (
       <div style={{ height: 400 }}><Table
@@ -148,7 +152,7 @@ class Demo extends React.PureComponent {
         isAppend={true}
         alwaysValidate={true}
         validateTrigger="onChange"
-        readOnly={true}
+        readOnly={readOnly}
         selectMode="multiple"
         rowKey="id"
       ></Table></div>

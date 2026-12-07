@@ -94,17 +94,39 @@ export default {
   parameters: {
     layout: "fullscreen",
   },
+  argTypes: {
+    rows: {
+      control: { type: "number", min: 1000, max: 100000, step: 1000 },
+      description: "生成的数据行数。",
+      table: { category: "性能参数" },
+    },
+    columns: {
+      control: { type: "number", min: 1, max: 50, step: 1 },
+      description: "生成的表格列数。",
+      table: { category: "性能参数" },
+    },
+    rowHeight: {
+      control: { type: "number", min: 24, max: 120, step: 1 },
+      description: "数据行高，单位为像素。",
+      table: { category: "性能参数" },
+    },
+    perfCache: {
+      control: { type: "boolean" },
+      description: "是否显式开启引用缓存优化，缺省关闭。",
+      table: { category: "性能参数" },
+    },
+  },
 };
 
 export const VirtualScroll = {
   name: "虚拟滚动性能",
-  args: { rows: 50000, columns: 7, perfCache: undefined, rowHeight: 40 },
+  args: { rows: 50000, columns: 7, perfCache: false, rowHeight: 40 },
   render: (args) => <Playground {...args} />,
 };
 
 export const HundredThousandRows = {
   name: "10万行极限",
-  args: { rows: 100000, columns: 5, perfCache: undefined, rowHeight: 36 },
+  args: { rows: 100000, columns: 5, perfCache: false, rowHeight: 36 },
   render: (args) => <Playground {...args} />,
 };
 

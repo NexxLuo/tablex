@@ -74,6 +74,15 @@ class Demo extends React.Component {
 
   render() {
     let { columns, data } = this.state;
+    let {
+      rowHeight = 40,
+      loading = false,
+      bordered = true,
+      striped = true,
+      hoverable = true,
+      sortable = true,
+      virtual = true,
+    } = this.props;
 
     return (
       <div style={{ height: 400 }}>
@@ -91,6 +100,15 @@ class Demo extends React.Component {
               columns={columns}
      
               data={data}
+              rowHeight={rowHeight}
+              loading={loading}
+              bordered={bordered}
+              striped={striped}
+              hoverable={hoverable}
+              sortable={sortable}
+              virtual={virtual}
+              onSort={this.props.onSort}
+              onColumnConfigChange={this.props.onColumnConfigChange}
               tableId="memorize_table"
               columnDropMenu={true}
               settable={true}

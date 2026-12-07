@@ -71,18 +71,44 @@ export default class Demo extends React.Component<any, any> {
     };
   }
 
+  onDragBegin(...args: any[]) {
+    if (this.props.onDragBegin) {
+      return this.props.onDragBegin(...args);
+    }
+  }
+
+  onDragEnd(...args: any[]) {
+    if (this.props.onDragEnd) {
+      return this.props.onDragEnd(...args);
+    }
+  }
+
+  onDrop(...args: any[]) {
+    if (this.props.onDrop) {
+      return this.props.onDrop(...args);
+    }
+  }
+
   onDragComplete(result: any) {
+    if (this.props.onDragComplete) {
+      this.props.onDragComplete(result);
+    }
     console.log('onDragComplete:', result);
   }
 
   render() {
     let { columns, data } = this.state;
+    let { allowDragLevel = true } = this.props;
 
     return (
       <div style={{ height: 400 }}><DraggableTable
         rowKey="id"
+        allowDragLevel={allowDragLevel}
         columns={columns}
         data={data}
+        onDragBegin={this.onDragBegin.bind(this)}
+        onDragEnd={this.onDragEnd.bind(this)}
+        onDrop={this.onDrop.bind(this)}
         onDragComplete={this.onDragComplete.bind(this)}
       /></div>
     );

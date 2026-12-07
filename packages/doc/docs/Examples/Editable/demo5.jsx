@@ -104,6 +104,9 @@ class Demo extends React.PureComponent {
     ]
   }
   onEditSave(changedRows, newData, type) {
+    if (this.props.onEditSave) {
+      this.props.onEditSave(changedRows, newData, type)
+    }
     console.log('onEditSave changedRows:', changedRows)
     console.log('onEditSave newData:', newData)
     this.setState({
@@ -111,6 +114,9 @@ class Demo extends React.PureComponent {
     })
   }
   onEditCancel() {
+    if (this.props.onCancel) {
+      this.props.onCancel()
+    }
     console.log('onEditCancel')
   }
   add() {
@@ -120,6 +126,7 @@ class Demo extends React.PureComponent {
   }
   render() {
     let { data, count } = this.state
+    let { defaultAddCount = 5 } = this.props
 
     return (
       <div style={{ height: 400 }}> <Table
@@ -132,10 +139,10 @@ class Demo extends React.PureComponent {
           </div>
         )}
         editable={true}
-        defaultAddCount={5}
+        defaultAddCount={defaultAddCount}
         editTools={['add', 'edit', 'delete']}
         onEditSave={this.onEditSave.bind(this)}
-        onCancel={this.onEditCancel}
+        onCancel={this.onEditCancel.bind(this)}
         isAppend={true}
         allowSaveEmpty={true}
         alwaysValidate={true}

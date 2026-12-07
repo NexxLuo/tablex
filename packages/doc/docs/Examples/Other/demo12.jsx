@@ -87,9 +87,20 @@ class Demo extends React.Component {
       ins.api.collapseAll()
     }
   }
+  onExpandedRowsChange(...args) {
+    if (this.props.onExpandedRowsChange) {
+      return this.props.onExpandedRowsChange(...args)
+    }
+  }
+  onExpand(...args) {
+    if (this.props.onExpand) {
+      return this.props.onExpand(...args)
+    }
+  }
   render() {
     let { data } = this.state
     let columns = this.getColumns()
+    let { autoRowHeight = true } = this.props
     return (
       <div style={{ height: 400 }}> <Table
         rowKey="id"
@@ -97,9 +108,11 @@ class Demo extends React.Component {
         ref="table"
         data={data}
         selectMode="multiple"
-        autoRowHeight={true}
+        autoRowHeight={autoRowHeight}
         orderNumber={true}
         expandedRowRender={this.expandedRowRender.bind(this)}
+        onExpandedRowsChange={this.onExpandedRowsChange.bind(this)}
+        onExpand={this.onExpand.bind(this)}
         header={() => {
           return (
             <div>
