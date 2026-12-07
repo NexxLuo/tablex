@@ -133,8 +133,22 @@ function RowsProvider(props) {
     },
     getItemKey: i => {
       const { data, rowKey } = inputRef.current;
-      const row = data[i];
-      return row ? row[rowKey] : "";
+      const row = data && data[i];
+      if (row) {
+        const key = row[rowKey];
+        // TanStack Virtual 的 lazyMeasurements 用 `typeof v !== "object"` 区分
+        // 原始 key 与已物化的 VirtualItem；返回 null（typeof null === "object"）
+        // 或对象会导致 getVirtualItems() 直接返回 null/原对象并在 PaneRows 报错
+        if (
+          typeof key === "string" ||
+          typeof key === "number" ||
+          typeof key === "bigint"
+        ) {
+          return key;
+        }
+        return "__row_idx_" + i;
+      }
+      return "__placeholder_" + i;
     },
     // 视口高度以 prop 为准(不做滚动元素测量)，与 react-window 行为一致，
     // 首帧与测试环境(jsdom)下渲染结果确定；prop 变化经 useEffect 重新上报

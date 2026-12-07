@@ -79,4 +79,35 @@ describe("基础渲染与虚拟窗口", () => {
     const firstRowAfter = container.querySelector('[data-rowindex="0"]');
     expect(firstRowAfter).toBe(firstRowBefore);
   });
+
+  it("行数据 rowKey 为 null/undefined/object 时不报错且正常渲染", async () => {
+    const data = [
+      { id: "r0", _key: null, name: "空主键行", value: 1 },
+      { id: "r1", _key: undefined, name: "未定义主键行", value: 2 },
+      { id: "r2", _key: { raw: 3 }, name: "对象主键行", value: 3 },
+      { id: "r3", _key: 0, name: "数字零主键行", value: 4 }
+    ];
+    const { container } = render(
+      <DataGrid
+        rowKey="_key"
+        columns={columns}
+        data={data}
+        __testHeight={400}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mountedRows(container).length).toBe(4);
+    });
+
+    expect(container.querySelector('[data-rowindex="0"]').textContent).toContain(
+      "空主键行"
+    );
+    expect(container.querySelector('[data-rowindex="2"]').textContent).toContain(
+      "对象主键行"
+    );
+    expect(container.querySelector('[data-rowindex="3"]').textContent).toContain(
+      "数字零主键行"
+    );
+  });
 });

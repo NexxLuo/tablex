@@ -98,9 +98,14 @@ function PaneRows(props, ref) {
   // 已测行精确、未测行按估算值——不存在"估算区"(总高与范围永远同源)
   const estimatedTotalHeight = virtualizer.getTotalSize();
 
-  const itemsArr = items.map(v =>
-    React.createElement(children, {
-      key: itemKey ? itemKey(v.index, itemData) : v.key,
+  const itemsArr = items.map(v => {
+    const customKey = itemKey ? itemKey(v.index, itemData) : null;
+    const key =
+      typeof customKey === "string" || typeof customKey === "number"
+        ? customKey
+        : v.key;
+    return React.createElement(children, {
+      key,
       data: itemData,
       index: v.index,
       style: autoRowHeight
@@ -122,8 +127,8 @@ function PaneRows(props, ref) {
           },
       // 仅窗口第一行携带接管集合(多数行为 null，不参与 memo 比较)
       takeover: v.index === windowMin ? takeoverForWindowMin : null
-    })
-  );
+    });
+  });
 
   const innerProps = {
     children: itemsArr,
