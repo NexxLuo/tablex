@@ -76,8 +76,15 @@ export default {
           replacement,
         }));
 
+    const antdRoot = path.dirname(require.resolve("antd/package.json"));
+
     config.resolve.alias = [
       ...existingAliases,
+      // antd@3 统一解析到 lib/（纯 CJS），与 tablex 内部 antd/lib/* 共享同一份模块，
+      // 避免 antd/es/icon 下 import * as allIcons 在 Rollup 中多出 enumerable default 导致
+      // "Unknown theme type: undefined, name: undefined"
+      { find: /^antd$/, replacement: path.join(antdRoot, "lib/index.js") },
+      { find: /^antd\/es\/(.*)$/, replacement: path.join(antdRoot, "lib/$1") },
       // monorepo 源码直连
       { find: /^tablex$/, replacement: path.join(packagesDir, "tablex/src") },
       { find: /^tablex\/lib$/, replacement: path.join(packagesDir, "tablex/src") },
@@ -112,18 +119,44 @@ export default {
       },
     };
 
-    // antd@3 的 es/ 目录是"ESM 混入 require()"的产物(rc-switch/rc-menu/antd es 均有)，
-    // rollup 的 commonjs 插件无法转换 ESM 中的 require，导致浏览器 "require is not defined"。
-    // 根治：强制 antd 与全部 rc-* 组件解析到 lib/（纯 CJS），require 全部由 commonjs 插件正常转换
+    // antd@3 及其 rc-* 生态的 es/ 目录是"ESM 混入 require()"的产物，
+    // rollup 的 commonjs 插件无法转换 ESM 中的 require，也会在命名空间导入时产生非法 default。
+    // 根治：将全部 antd / rc-* 的 /es/ 路径解析重定向到 /lib/（纯 CJS）
     config.plugins = [
       ...(config.plugins || []),
       {
         name: "force-antd-cjs-lib",
         enforce: "pre",
+        async resolveId(source, importer, options) {
+          if (
+            importer &&
+            !source.startsWith("\0") &&
+            (source.includes("rc-") || source.includes("antd") || importer.includes("/node_modules/rc-") || importer.includes("/node_modules/antd/"))
+          ) {
+            const resolved = await this.resolve(source, importer, {
+              ...options,
+              skipSelf: true,
+            });
+            if (resolved && !resolved.external) {
+              const m = resolved.id.match(
+                /^(.*node_modules\/(?:antd|rc-[a-z0-9-]+))\/es\/(.+\.js)$/
+              );
+              if (m) {
+                const libPath = `${m[1]}/lib/${m[2]}`;
+                if (fs.existsSync(libPath)) {
+                  return libPath;
+                }
+              }
+            }
+          }
+          return null;
+        },
         transform(code, id) {
-          const m = id.match(/^(.*node_modules\/(?:antd|rc-[a-z0-9-]+))\/es\/(.+\.js)$/);
+          const m = id.match(
+            /^(.*node_modules\/(?:antd|rc-[a-z0-9-]+))\/es\/(.+\.js)$/
+          );
           if (!m) return null;
-          const libPath = m[1].replace(/\/es$/, "/lib") + "/" + m[2];
+          const libPath = `${m[1]}/lib/${m[2]}`;
           if (fs.existsSync(libPath)) {
             return { code: fs.readFileSync(libPath, "utf8"), map: null };
           }

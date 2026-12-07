@@ -266,74 +266,93 @@ export function DocsSearchTool() {
               {/* 顶部输入框 */}
               <div
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  padding: "16px 20px",
+                  padding: "14px 20px",
                   borderBottom: "1px solid #f0f0f0",
-                  gap: 12,
                 }}
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  style={{ color: "#8c8c8c", flexShrink: 0 }}
-                >
-                  <path
-                    d="M7.25 12.5a5.25 5.25 0 1 0 0-10.5 5.25 5.25 0 0 0 0 10.5ZM14 14l-3-3"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <input
-                  ref={inputRef}
-                  data-testid="docs-search-input"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={onInputKeyDown}
-                  placeholder="搜索文档正文、属性名（如 rowHeight / onEditSave）、API 方法或描述..."
+                <div
+                  data-testid="docs-search-input-box"
                   style={{
-                    flex: 1,
-                    border: "none",
-                    outline: "none",
-                    fontSize: 16,
-                    color: "#1f2937",
-                    background: "transparent",
+                    display: "flex",
+                    alignItems: "center",
+                    padding: "10px 14px",
+                    gap: 10,
+                    borderRadius: 8,
+                    border: "1px solid #e2e8f0",
+                    background: "#f8fafc",
+                    transition:
+                      "border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease",
                   }}
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      inputRef.current?.focus();
-                    }}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 16 16"
+                    fill="none"
                     style={{
-                      border: "none",
-                      background: "#f3f4f6",
-                      color: "#6b7280",
-                      borderRadius: 4,
-                      padding: "2px 6px",
-                      fontSize: 12,
-                      cursor: "pointer",
+                      color: "#8c8c8c",
+                      flexShrink: 0,
+                      transition: "color 0.18s ease",
                     }}
                   >
-                    清空
-                  </button>
-                )}
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: "#9ca3af",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: 4,
-                    padding: "2px 6px",
-                  }}
-                >
-                  ESC
-                </span>
+                    <path
+                      d="M7.25 12.5a5.25 5.25 0 1 0 0-10.5 5.25 5.25 0 0 0 0 10.5ZM14 14l-3-3"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <input
+                    ref={inputRef}
+                    data-testid="docs-search-input"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={onInputKeyDown}
+                    placeholder="搜索文档正文、属性名（如 rowHeight / onEditSave）、API 方法或描述..."
+                    style={{
+                      flex: 1,
+                      border: "none",
+                      outline: "none",
+                      fontSize: 15,
+                      color: "#1f2937",
+                      background: "transparent",
+                    }}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      data-testid="docs-search-clear"
+                      onClick={() => {
+                        setQuery("");
+                        inputRef.current?.focus();
+                      }}
+                      style={{
+                        border: "none",
+                        background: "#e5e7eb",
+                        color: "#4b5563",
+                        borderRadius: 4,
+                        padding: "2px 7px",
+                        fontSize: 12,
+                        cursor: "pointer",
+                        transition: "background-color 0.15s ease, color 0.15s ease",
+                      }}
+                    >
+                      清空
+                    </button>
+                  )}
+                  <span
+                    style={{
+                      fontSize: 11,
+                      color: "#9ca3af",
+                      border: "1px solid #e5e7eb",
+                      background: "#ffffff",
+                      borderRadius: 4,
+                      padding: "2px 6px",
+                    }}
+                  >
+                    ESC
+                  </span>
+                </div>
               </div>
 
               {/* 分类筛选 */}
@@ -542,7 +561,7 @@ export function DocsSearchTool() {
           alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
-          minWidth: 210,
+          minWidth: 320,
           height: 30,
           padding: "0 12px",
           margin: "0 6px",
@@ -553,6 +572,8 @@ export function DocsSearchTool() {
           fontSize: 13,
           cursor: "pointer",
           lineHeight: 1,
+          transition:
+            "border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease",
         }}
       >
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>

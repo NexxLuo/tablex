@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="36" viewBox="0 0 176 42" fill="none">
+  <defs>
+    <!-- 图标主体渐变 -->
+    <linearGradient id="tx-badge-bg" x1="2" y1="3" x2="38" y2="39" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="52%" stop-color="#1677FF" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <!-- 图标高光层 -->
+    <linearGradient id="tx-badge-shine" x1="2" y1="3" x2="26" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <!-- 艺术化文字主色渐变 -->
+    <linearGradient id="tx-word-dark" x1="46" y1="10" x2="128" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+    <!-- 艺术化 X 渐变（蓝→青→靛紫） -->
+    <linearGradient id="tx-x-grad-1" x1="133" y1="12" x2="165" y2="33" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="55%" stop-color="#1677FF" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="tx-x-grad-2" x1="133" y1="33" x2="166" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <filter id="tx-badge-shadow" x="0" y="1" width="40" height="40" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#1677FF" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  <!-- 左侧 Tablex 艺术图标徽章 -->
+  <g filter="url(#tx-badge-shadow)">
+    <rect x="2" y="3" width="36" height="36" rx="10" fill="url(#tx-badge-bg)" />
+    <rect x="2.6" y="3.6" width="34.8" height="34.8" rx="9.4" stroke="url(#tx-badge-shine)" stroke-width="1.2" />
+    <!-- 顶部表头横条（同时构成 T 的顶横） -->
+    <rect x="9" y="10.5" width="22" height="5.2" rx="2.6" fill="#FFFFFF" />
+    <!-- 左侧数据列（构成表格左栏） -->
+    <rect x="9" y="18.5" width="6.2" height="13" rx="2.2" fill="#FFFFFF" fill-opacity="0.94" />
+    <!-- 右下单元格柔光底块 -->
+    <rect x="17.8" y="18.5" width="13.2" height="13" rx="3" fill="#FFFFFF" fill-opacity="0.2" />
+    <!-- 右下灵动 X 交叉笔触 -->
+    <path d="M20.2 20.8L28.6 29.2" stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" />
+    <path d="M28.6 20.8L20.2 29.2" stroke="#BAE6FD" stroke-width="2.7" stroke-linecap="round" />
+  </g>
+
+  <!-- 右侧定制几何艺术字：Table -->
+  <g fill="none" stroke="url(#tx-word-dark)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- T：带微弧动感的顶横与干脆竖笔 -->
+    <path d="M47 12.2C52.5 11.4 58.5 11.4 64 12.2" />
+    <path d="M55.5 12V30.8" />
+
+    <!-- a：现代几何圆肚 + 竖笔 -->
+    <circle cx="72.4" cy="24.4" r="6.2" />
+    <path d="M78.6 18.2V30.8" />
+
+    <!-- b：高挑竖笔 + 圆润字怀 -->
+    <path d="M86.2 10.6V30.8" />
+    <circle cx="92.6" cy="24.4" r="6.2" />
+
+    <!-- l：修长竖笔带轻盈收尾 -->
+    <path d="M105.2 10.6V28.4C105.2 29.9 106.2 30.8 107.8 30.8" />
+
+    <!-- e：开放式现代几何 e -->
+    <path d="M113.4 24.1H125.6C125.6 20.5 123.1 18.1 119.6 18.1C115.9 18.1 113.3 20.8 113.3 24.4C113.3 28.2 116 30.8 119.9 30.8C122.2 30.8 124 30 125.2 28.7" />
+  </g>
+
+  <!-- 艺术化渐变 X（双弧飘带交错 + 星点装饰） -->
+  <g>
+    <path
+      d="M133.5 16.5C138.2 17.4 143.2 24.8 148.8 30.8"
+      stroke="url(#tx-x-grad-1)"
+      stroke-width="3.7"
+      stroke-linecap="round"
+    />
+    <path
+      d="M149.2 14.2C144.2 19.6 139.2 25.4 133.2 30.8"
+      stroke="url(#tx-x-grad-2)"
+      stroke-width="3.7"
+      stroke-linecap="round"
+    />
+    <!-- 右上菱形星芒装饰 -->
+    <path
+      d="M155.5 9.2L156.9 12.1L159.8 13.5L156.9 14.9L155.5 17.8L154.1 14.9L151.2 13.5L154.1 12.1Z"
+      fill="url(#tx-x-grad-2)"
+    />
+  </g>
+</svg>

@@ -1,6 +1,64 @@
+<link rel="icon" type="image/svg+xml" href="./tablex-icon.svg" />
+<script>
+  // 将默认 favicon 替换为 Tablex 图标（覆盖 Storybook 模板前置的默认 favicon.svg）
+  (function () {
+    var links = document.querySelectorAll('link[rel*="icon"]');
+    for (var i = 0; i < links.length; i++) {
+      links[i].href = "./tablex-icon.svg";
+    }
+    if (document.title && document.title.includes("Storybook")) {
+      document.title = document.title.replace(/storybook\s*-\s*Storybook/i, "Tablex");
+    }
+  })();
+</script>
 <style>
   /* 隐藏 Storybook 11 开发模式下 Git 变更检测在侧边栏菜单项右侧显示的 "+" / 变更状态图标 */
   [data-testid="tree-change-status-button"] {
     display: none !important;
+  }
+
+  /* 全文搜索触发按钮 hover / active / focus 交互态 */
+  [data-testid="docs-search-trigger"]:hover {
+    border-color: #1677ff !important;
+    background: #ffffff !important;
+    color: #1e293b !important;
+    box-shadow: 0 1px 4px rgba(22, 119, 255, 0.14);
+  }
+  [data-testid="docs-search-trigger"]:hover svg {
+    color: #1677ff;
+  }
+  [data-testid="docs-search-trigger"]:hover kbd {
+    border-color: rgba(22, 119, 255, 0.35) !important;
+    color: #1677ff !important;
+    background: #f0f7ff !important;
+  }
+  [data-testid="docs-search-trigger"]:active {
+    background: #f0f7ff !important;
+    box-shadow: inset 0 1px 2px rgba(22, 119, 255, 0.12);
+  }
+  [data-testid="docs-search-trigger"]:focus-visible {
+    outline: 2px solid rgba(22, 119, 255, 0.45);
+    outline-offset: 1px;
+  }
+
+  /* 搜索弹窗内输入框 hover / focus 交互态 */
+  [data-testid="docs-search-input-box"]:hover {
+    border-color: #93c5fd !important;
+    background: #ffffff !important;
+  }
+  [data-testid="docs-search-input-box"]:hover svg {
+    color: #4096ff !important;
+  }
+  [data-testid="docs-search-input-box"]:focus-within {
+    border-color: #1677ff !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.14);
+  }
+  [data-testid="docs-search-input-box"]:focus-within svg {
+    color: #1677ff !important;
+  }
+  [data-testid="docs-search-clear"]:hover {
+    background: #d1d5db !important;
+    color: #1f2937 !important;
   }
 </style>

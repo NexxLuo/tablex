@@ -1,0 +1,31 @@
+<script>
+  // 静态托管（如 npx serve / Vercel / Netlify 默认 cleanUrls）常将 /iframe.html?id=... 重定向为 /iframe
+  // 并丢弃查询参数，导致 Storybook preview 的 UrlStore 读不到 id 而显示 "No Preview"。
+  // 在 preview 脚本初始化前，从同源父窗口 URL 的 ?path=/(story|docs)/... 自动恢复查询参数。
+  (function () {
+    try {
+      var cur = new URLSearchParams(window.location.search);
+      if (!cur.get("id") && !cur.get("path") && window.parent && window.parent !== window) {
+        var parentParams = new URLSearchParams(window.parent.location.search);
+        var path = parentParams.get("path");
+        var matched = path && path.match(/^\/(story|docs)\/(.+)$/);
+        if (matched) {
+          cur.set("viewMode", matched[1]);
+          cur.set("id", matched[2]);
+          var args = parentParams.get("args");
+          var globals = parentParams.get("globals");
+          if (args) cur.set("args", args);
+          if (globals) cur.set("globals", globals);
+        } else {
+          cur.set("viewMode", "story");
+          cur.set("id", "*");
+        }
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + "?" + cur.toString() + window.location.hash
+        );
+      }
+    } catch (e) {}
+  })();
+</script>

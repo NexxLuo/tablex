@@ -176,12 +176,19 @@ const codeText = `class Demo extends React.Component {
 }
 `;
 
+const rawAntd: Record<string, any> =
+  (All as any)?.default && typeof (All as any).default === 'object'
+    ? { ...(All as any).default, ...All }
+    : { ...All };
+delete rawAntd.default;
+delete rawAntd.__esModule;
+
 const Playground = () => {
   return (
     <div style={{ height: '100%', overflow: 'auto', paddingBottom: 12 }}>
       <LiveProvider
         code={codeText}
-        scope={{ ...All, React, Table, DraggableTable }}
+        scope={{ ...rawAntd, React, Table, DraggableTable }}
         theme={theme}
       >
         <LivePreview />
