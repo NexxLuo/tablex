@@ -1,35 +1,55 @@
-const path = require("path");
-const remarkGfm = require("remark-gfm").default;
-const { generateDocsSearchIndex } = require("./generate-docs-search-index");
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import remarkGfm from "remark-gfm";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const { generateDocsSearchIndex } = require("./generate-docs-search-index.js");
 
 // 启动/构建时自动生成 MDX 全文搜索索引（输出到 public/docs-search-index.json）
 generateDocsSearchIndex();
 
 const packagesDir = path.resolve(__dirname, "../..");
-const docNodeModules = path.resolve(__dirname, "../node_modules");
 
 /**
- * tablex Storybook 配置
+ * tablex Storybook 11 配置
  * - tablex / react-base-datagrid 直接重定向到 monorepo 源码，改源码即时生效，无需先 build
- * - 源码为 .js 内含 JSX，通过插件按 esbuild jsx loader 编译
- * - react 去重：stories(doc/node_modules) 与源码(root/node_modules) 解析路径不同，
- *   不去重会出现双 React 实例导致 hooks 报错
+ * - 源码为 .js 内含 JSX，通过 esbuild loader + transform 插件按 jsx 编译
+ * - react 去重：避免 monorepo 多路径解析出双 React 实例导致 hooks 报错
  */
-module.exports = {
+export default {
   framework: {
     name: "@storybook/react-vite",
     options: {
       // 关闭 StrictMode：dev 下组件双渲染会显著拖慢滚动期间的行更新
-      strictMode: false
+      strictMode: false,
     },
   },
 
   stories: ["../src/stories/**/*.stories.@(js|jsx|ts|tsx)", "../src/stories/**/*.mdx"],
 
-  features: {
-    // 关闭 Git 变更检测，避免未提交的新增文档/Story 菜单项右侧显示 "+" 状态图标
-    changeDetection: false,
-  },
+  storySorts: [
+    {
+      includeNames: true,
+      order: [
+        "开始",
+        ["简介", "属性", "API方法"],
+        "基础用法",
+        "行选择",
+        "编辑",
+        "更多用法",
+        "自定义组件",
+        "拖动表格",
+        ["属性", "*"],
+        "配置记忆",
+        "实时预览",
+        "性能测试场",
+        ["*", "编辑性能"],
+      ],
+    },
+  ],
 
   addons: [
     {
@@ -82,6 +102,16 @@ module.exports = {
       "react-dom",
     ];
 
+    // 让 Vite 依赖预扫描能解析 monorepo 源码中的 .js 内含 JSX
+    config.optimizeDeps = config.optimizeDeps || {};
+    config.optimizeDeps.esbuildOptions = {
+      ...(config.optimizeDeps.esbuildOptions || {}),
+      loader: {
+        ...(config.optimizeDeps.esbuildOptions?.loader || {}),
+        ".js": "jsx",
+      },
+    };
+
     // antd@3 的 es/ 目录是"ESM 混入 require()"的产物(rc-switch/rc-menu/antd es 均有)，
     // rollup 的 commonjs 插件无法转换 ESM 中的 require，导致浏览器 "require is not defined"。
     // 根治：强制 antd 与全部 rc-* 组件解析到 lib/（纯 CJS），require 全部由 commonjs 插件正常转换
@@ -91,15 +121,11 @@ module.exports = {
         name: "force-antd-cjs-lib",
         enforce: "pre",
         transform(code, id) {
-          // transform 钩子在当前构建管线中实证有效(load/resolveId 无效)。
-          // antd@3 的 es/ 是"ESM混入require"产物，commonjs 插件无法转换 ESM 中的
-          // 顶层 require(随chunk加载即崩)。重定向：es/ 文件读取同包 lib/(纯CJS)内容，
-          // commonjs 插件按内容检测到 CJS 并在后续 transform 中正确转换全部 require
           const m = id.match(/^(.*node_modules\/(?:antd|rc-[a-z0-9-]+))\/es\/(.+\.js)$/);
           if (!m) return null;
           const libPath = m[1].replace(/\/es$/, "/lib") + "/" + m[2];
-          if (require("fs").existsSync(libPath)) {
-            return { code: require("fs").readFileSync(libPath, "utf8"), map: null };
+          if (fs.existsSync(libPath)) {
+            return { code: fs.readFileSync(libPath, "utf8"), map: null };
           }
           return null;
         },
