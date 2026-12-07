@@ -166,7 +166,7 @@ class Demo extends Component {
     this.setState({ loading: true });
 
     let c = 0;
-    requestGet(BaseUrl + '/data.json', {
+    requestGet((BaseUrl || '.') + '/data.json', {
       onSuccess: (data) => {
         data = _.uniqBy(data, (d) => {
           return d.code;
