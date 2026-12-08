@@ -2,6 +2,7 @@ import React, {
   Component,
   memo,
   useEffect,
+  useLayoutEffect,
   useRef
 } from "react";
 import memoize from "memoize-one";
@@ -455,6 +456,35 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
     keys => (row ? hasKeyInArray(keys, row[rowKey]) : false)
   );
 
+  // 动态行高：行元素挂载时注册到宿主共享 ResizeObserver(跨栏聚合测量)，
+  // 卸载、切换 autoRowHeight 或索引变更时自动注销，避免残留引用与测量错位
+  const rowDomRef = useRef(null);
+  const rowRegisterApiRef = useRef(null);
+  rowRegisterApiRef.current = {
+    registerRowEl: data.registerRowEl,
+    unregisterRowEl: data.unregisterRowEl
+  };
+  const hasRow = Boolean(row);
+  useLayoutEffect(() => {
+    const el = rowDomRef.current;
+    const { registerRowEl } = rowRegisterApiRef.current;
+    if (
+      !el ||
+      !hasRow ||
+      autoItemSize !== true ||
+      typeof registerRowEl !== "function"
+    ) {
+      return undefined;
+    }
+    registerRowEl(el, index);
+    return () => {
+      const { unregisterRowEl } = rowRegisterApiRef.current;
+      if (typeof unregisterRowEl === "function") {
+        unregisterRowEl(el);
+      }
+    };
+  }, [autoItemSize, index, hasRow]);
+
   // 动态行高：行数据引用或行版本变化后内容可能收缩(变矮)，通知宿主解除 min 约束
   // 按新内容重测(增长路径由宿主共享 ResizeObserver 自动捕获，无需此处处理)
   const remeasureRowContent = data.remeasureRowContent;
@@ -462,6 +492,7 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
   const prevRowVersionRef = useRef(rowVersion);
   useEffect(() => {
     if (
+      autoItemSize === true &&
       typeof remeasureRowContent === "function" &&
       prevRowRef.current &&
       (prevRowRef.current !== row || prevRowVersionRef.current !== rowVersion)
@@ -601,7 +632,7 @@ const ListItem = memo(function TableRow({ data, index, style, takeover }) {
   // 仅默认行元素与 rowRender 路径生效(rowRender 不替换外层元素)；
   // components.row 自定义行组件若未透传 rowProps 则不参与测量
   if (autoItemSize === true && typeof data.registerRowEl === "function") {
-    rowProps.ref = data.registerRowEl;
+    rowProps.ref = rowDomRef;
   }
 
   let rowExtra = {};
@@ -996,6 +1027,7 @@ class DataList extends Component {
     // 动态行高测量接口(共享 virtualizer 宿主提供；非虚拟模式为空)
     if (this.context) {
       itemData.registerRowEl = this.context.registerRowEl;
+      itemData.unregisterRowEl = this.context.unregisterRowEl;
       itemData.remeasureRowContent = this.context.remeasureRowContent;
     }
 

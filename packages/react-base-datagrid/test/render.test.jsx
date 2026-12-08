@@ -110,4 +110,187 @@ describe("基础渲染与虚拟窗口", () => {
       "数字零主键行"
     );
   });
+
+  it("虚拟模式下 autoRowHeight 测量实际行高且支持动态开关切换", async () => {
+    const heights = [85, 169, 232];
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "offsetHeight"
+    );
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get() {
+        if (this.classList && this.classList.contains("tablex-table-row")) {
+          const idx = Number(this.dataset.rowindex);
+          if (!isNaN(idx) && heights[idx] !== undefined) {
+            return heights[idx];
+          }
+          return 40;
+        }
+        return origOffsetHeight && origOffsetHeight.get
+          ? origOffsetHeight.get.call(this)
+          : 0;
+      }
+    });
+
+    try {
+      const data = makeData(10);
+      const { container, rerender } = render(
+        <DataGrid
+          rowKey="id"
+          columns={columns}
+          data={data}
+          autoRowHeight={true}
+          __testHeight={400}
+        />
+      );
+
+      await waitFor(() => {
+        const r1 = container.querySelector('[data-rowindex="1"]');
+        expect(r1).not.toBeNull();
+        expect(r1.style.top).toBe("85px");
+      });
+
+      const r0 = container.querySelector('[data-rowindex="0"]');
+      const r1 = container.querySelector('[data-rowindex="1"]');
+      const r2 = container.querySelector('[data-rowindex="2"]');
+      expect(r0.style.top).toBe("0px");
+      expect(r0.style.minHeight).toBe("85px");
+      expect(r1.style.top).toBe("85px");
+      expect(r1.style.minHeight).toBe("169px");
+      expect(r2.style.top).toBe("254px");
+      expect(r2.style.minHeight).toBe("232px");
+
+      // 动态关闭 autoRowHeight：恢复固定行高 40px
+      rerender(
+        <DataGrid
+          rowKey="id"
+          columns={columns}
+          data={data}
+          autoRowHeight={false}
+          __testHeight={400}
+        />
+      );
+      await waitFor(() => {
+        const row1 = container.querySelector('[data-rowindex="1"]');
+        expect(row1.style.top).toBe("40px");
+        expect(row1.style.height).toBe("40px");
+      });
+
+      // 重新开启 autoRowHeight：重新测量并按实际高度排布
+      rerender(
+        <DataGrid
+          rowKey="id"
+          columns={columns}
+          data={data}
+          autoRowHeight={true}
+          __testHeight={400}
+        />
+      );
+      await waitFor(() => {
+        const row1 = container.querySelector('[data-rowindex="1"]');
+        expect(row1.style.top).toBe("85px");
+        expect(row1.style.minHeight).toBe("169px");
+      });
+    } finally {
+      if (origOffsetHeight) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "offsetHeight",
+          origOffsetHeight
+        );
+      } else {
+        delete HTMLElement.prototype.offsetHeight;
+      }
+    }
+  });
+
+  it("autoRowHeight 下 expandedRowRender 展开行首次测量即按内容高度排布且重渲不塌陷", async () => {
+    const expandedHeights = {
+      "row-0": 63,
+      "row-1": 126
+    };
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "offsetHeight"
+    );
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get() {
+        if (
+          this.classList &&
+          this.classList.contains("tablex-row-expandedRowRender")
+        ) {
+          const id = this.firstElementChild && this.firstElementChild.dataset.id;
+          return expandedHeights[id] || 40;
+        }
+        if (this.classList && this.classList.contains("tablex-table-row")) {
+          // 模拟 position:absolute 的展开子节点不撑开外层行，行自身始终为 40px
+          return 40;
+        }
+        return origOffsetHeight && origOffsetHeight.get
+          ? origOffsetHeight.get.call(this)
+          : 0;
+      }
+    });
+
+    try {
+      const data = makeData(4);
+      const renderProps = {
+        rowKey: "id",
+        columns,
+        data,
+        autoRowHeight: true,
+        expandedRowKeys: ["row-0", "row-1"],
+        expandedRowRender: record => (
+          <div data-id={record.id}>expanded-{record.id}</div>
+        ),
+        __testHeight: 400
+      };
+      const { container, rerender } = render(<DataGrid {...renderProps} />);
+
+      // 首次展开即按 .tablex-row-expandedRowRender 实测高度(63 / 126)排布，不卡在默认 100px
+      await waitFor(() => {
+        const exp0 = container.querySelector('[data-rowindex="1"]');
+        expect(exp0).not.toBeNull();
+        expect(exp0.style.minHeight).toBe("63px");
+      });
+
+      const exp0 = container.querySelector('[data-rowindex="1"]');
+      const row1 = container.querySelector('[data-rowindex="2"]');
+      const exp1 = container.querySelector('[data-rowindex="3"]');
+      const row2 = container.querySelector('[data-rowindex="4"]');
+      expect(exp0.style.top).toBe("40px");
+      expect(row1.style.top).toBe("103px");
+      expect(exp1.style.top).toBe("143px");
+      expect(exp1.style.minHeight).toBe("126px");
+      expect(row2.style.top).toBe("269px");
+
+      // 模拟再次点击“展开所有”触发 expandedRowKeys 新引用重渲：高度保持一致，不塌陷为 40px
+      rerender(
+        <DataGrid {...renderProps} expandedRowKeys={["row-0", "row-1"]} />
+      );
+      await waitFor(() => {
+        expect(container.querySelector('[data-rowindex="1"]').style.minHeight).toBe(
+          "63px"
+        );
+        expect(container.querySelector('[data-rowindex="3"]').style.minHeight).toBe(
+          "126px"
+        );
+        expect(container.querySelector('[data-rowindex="4"]').style.top).toBe(
+          "269px"
+        );
+      });
+    } finally {
+      if (origOffsetHeight) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "offsetHeight",
+          origOffsetHeight
+        );
+      } else {
+        delete HTMLElement.prototype.offsetHeight;
+      }
+    }
+  });
 });

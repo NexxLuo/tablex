@@ -81,6 +81,8 @@ function RowsProvider(props) {
 
   // 动态行高测量状态
   const rowsRegistryRef = useRef(null); // Map<index, Set<HTMLElement>> 三栏聚合
+  const rowIndexMapRef = useRef(null); // WeakMap<el, index> 记录元素当前注册的索引
+  const expandedTargetMapRef = useRef(null); // WeakMap<rowEl, expandedEl> 展开行子节点观测映射
   const rowWidthsRef = useRef(null); // WeakMap<el, lastWidth> 宽度变化检测
   const rowRORef = useRef(null);
   const layoutRORef = useRef(null);
@@ -216,6 +218,34 @@ function RowsProvider(props) {
     }
   };
 
+  // 自定义展开行(.tablex-row-expandedRowRender)使用 position:absolute 脱离文档流
+  // 以约束宽度为 100% 行宽，行高测量与 RO 观测需直接针对该子节点
+  const getExpandedRenderEl = el => {
+    const rc = el && el.firstElementChild;
+    if (
+      rc &&
+      rc.classList &&
+      rc.classList.contains("tablex-row-expandedRowRender")
+    ) {
+      return rc;
+    }
+    return null;
+  };
+
+  const measureExpandedElHeight = (rowEl, expandedEl) => {
+    const h = expandedEl.offsetHeight;
+    if (h <= 0) {
+      return 0;
+    }
+    // 补齐外层行边框高度(如 tablex-bordered 的 1px border-bottom)，
+    // 避免绝对定位展开内容压住底边框；jsdom 下 clientHeight 为 0 不加补偿
+    const borderY =
+      rowEl.clientHeight > 0
+        ? Math.max(0, rowEl.offsetHeight - rowEl.clientHeight)
+        : 0;
+    return Math.max(h + borderY, AUTOWRAP_ROW_MIN_HEIGHT);
+  };
+
   // 常规重测：直接读各栏行元素当前高度取 max(增长路径，RO 触发)
   const remeasureIndex = index => {
     const registry = rowsRegistryRef.current;
@@ -225,7 +255,13 @@ function RowsProvider(props) {
     }
     let max = 0;
     els.forEach(el => {
-      const h = el.offsetHeight;
+      if (!el.isConnected) {
+        return;
+      }
+      const expandedEl = getExpandedRenderEl(el);
+      const h = expandedEl
+        ? measureExpandedElHeight(el, expandedEl)
+        : el.offsetHeight;
       if (h > max) {
         max = h;
       }
@@ -244,10 +280,19 @@ function RowsProvider(props) {
     }
     let max = 0;
     els.forEach(el => {
-      const prev = el.style.minHeight;
-      el.style.minHeight = "0px";
-      const h = el.offsetHeight;
-      el.style.minHeight = prev;
+      if (!el.isConnected) {
+        return;
+      }
+      const expandedEl = getExpandedRenderEl(el);
+      let h = 0;
+      if (expandedEl) {
+        h = measureExpandedElHeight(el, expandedEl);
+      } else {
+        const prev = el.style.minHeight;
+        el.style.minHeight = "0px";
+        h = el.offsetHeight;
+        el.style.minHeight = prev;
+      }
       if (h > max) {
         max = h;
       }
@@ -258,6 +303,16 @@ function RowsProvider(props) {
     }
   };
 
+  const remeasureRegisteredRows = () => {
+    const registry = rowsRegistryRef.current;
+    if (!registry || registry.size === 0) {
+      return;
+    }
+    registry.forEach((_, idx) => {
+      remeasureRowContent(idx);
+    });
+  };
+
   const getRowRO = () => {
     if (rowRORef.current) {
       return rowRORef.current;
@@ -266,16 +321,27 @@ function RowsProvider(props) {
       return null;
     }
     rowRORef.current = new ResizeObserver(entries => {
+      if (inputRef.current.autoRowHeight !== true) {
+        return;
+      }
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
         const el = entry.target;
-        const index = Number(el.dataset.rowindex);
+        if (!el.isConnected) {
+          continue;
+        }
+        const mappedIndex =
+          rowIndexMapRef.current && rowIndexMapRef.current.get(el);
+        const index =
+          mappedIndex !== undefined ? mappedIndex : Number(el.dataset.rowindex);
         if (isNaN(index)) {
           continue;
         }
         const widths = rowWidthsRef.current;
-        const prevWidth = widths.get(el);
-        widths.set(el, entry.contentRect.width);
+        const prevWidth = widths ? widths.get(el) : undefined;
+        if (widths) {
+          widths.set(el, entry.contentRect.width);
+        }
         if (prevWidth !== undefined && prevWidth !== entry.contentRect.width) {
           // 行宽变化(列宽调整/容器重排)：内容可能收缩，按内容重测
           remeasureRowContent(index);
@@ -318,6 +384,9 @@ function RowsProvider(props) {
       }
       measureTimerRef.current = setTimeout(() => {
         virtualizer.measure();
+        if (inputRef.current.autoRowHeight === true) {
+          remeasureRegisteredRows();
+        }
       }, 150);
     });
     return layoutRORef.current;
@@ -461,11 +530,12 @@ function RowsProvider(props) {
     sideScrollersRef.current.delete(el);
   };
 
-  api.registerRowEl = el => {
+  api.registerRowEl = (el, indexArg) => {
     if (!el || inputRef.current.autoRowHeight !== true) {
       return;
     }
-    const index = Number(el.dataset.rowindex);
+    const index =
+      typeof indexArg === "number" ? indexArg : Number(el.dataset.rowindex);
     if (isNaN(index)) {
       return;
     }
@@ -473,6 +543,23 @@ function RowsProvider(props) {
       rowsRegistryRef.current = new Map();
       rowWidthsRef.current = new WeakMap();
     }
+    if (!rowIndexMapRef.current) {
+      rowIndexMapRef.current = new WeakMap();
+    }
+    if (!expandedTargetMapRef.current) {
+      expandedTargetMapRef.current = new WeakMap();
+    }
+    const prevIndex = rowIndexMapRef.current.get(el);
+    if (prevIndex !== undefined && prevIndex !== index) {
+      const prevSet = rowsRegistryRef.current.get(prevIndex);
+      if (prevSet) {
+        prevSet.delete(el);
+        if (prevSet.size === 0) {
+          rowsRegistryRef.current.delete(prevIndex);
+        }
+      }
+    }
+    rowIndexMapRef.current.set(el, index);
     let set = rowsRegistryRef.current.get(index);
     if (!set) {
       set = new Set();
@@ -483,18 +570,57 @@ function RowsProvider(props) {
     if (ro) {
       ro.observe(el);
     }
+    // 展开行子节点使用 position:absolute 脱离文档流，需同步纳入 RO 观测
+    const expandedEl = getExpandedRenderEl(el);
+    const prevExpandedEl = expandedTargetMapRef.current.get(el);
+    if (prevExpandedEl && prevExpandedEl !== expandedEl) {
+      rowIndexMapRef.current.delete(prevExpandedEl);
+      if (rowRORef.current) {
+        rowRORef.current.unobserve(prevExpandedEl);
+      }
+      if (rowWidthsRef.current) {
+        rowWidthsRef.current.delete(prevExpandedEl);
+      }
+      expandedTargetMapRef.current.delete(el);
+    }
+    if (expandedEl) {
+      expandedTargetMapRef.current.set(el, expandedEl);
+      rowIndexMapRef.current.set(expandedEl, index);
+      if (ro) {
+        ro.observe(expandedEl);
+      }
+    }
+    // 挂载即同步测量一次(useLayoutEffect 在 paint 前执行)，避免首帧行高未收敛导致重叠闪烁
+    remeasureIndex(index);
   };
 
   api.unregisterRowEl = el => {
     if (!el) {
       return;
     }
-    const index = Number(el.dataset.rowindex);
-    if (isNaN(index)) {
-      return;
+    const mappedIndex =
+      rowIndexMapRef.current && rowIndexMapRef.current.get(el);
+    const index =
+      mappedIndex !== undefined ? mappedIndex : Number(el.dataset.rowindex);
+    if (rowIndexMapRef.current) {
+      rowIndexMapRef.current.delete(el);
+    }
+    const expandedEl =
+      expandedTargetMapRef.current && expandedTargetMapRef.current.get(el);
+    if (expandedEl) {
+      expandedTargetMapRef.current.delete(el);
+      if (rowIndexMapRef.current) {
+        rowIndexMapRef.current.delete(expandedEl);
+      }
+      if (rowRORef.current) {
+        rowRORef.current.unobserve(expandedEl);
+      }
+      if (rowWidthsRef.current) {
+        rowWidthsRef.current.delete(expandedEl);
+      }
     }
     const registry = rowsRegistryRef.current;
-    if (registry) {
+    if (registry && !isNaN(index)) {
       const set = registry.get(index);
       if (set) {
         set.delete(el);
@@ -515,6 +641,9 @@ function RowsProvider(props) {
   // 动态行高模式下实测尺寸按行 key 自动保留，常规数据变更无需调用
   api.clearMeasurements = () => {
     virtualizer.measure();
+    if (inputRef.current.autoRowHeight === true) {
+      remeasureRegisteredRows();
+    }
   };
 
   // 目标偏移计算：与 react-window getOffsetForIndexAndAlignment 一致，
@@ -571,6 +700,26 @@ function RowsProvider(props) {
       rectCbRef.current({ width: 0, height: viewportHeight || 0 });
     }
   }, [viewportHeight]);
+
+  // autoRowHeight 动态关闭时清空动态测量缓存与观测状态，恢复固定/函数估算行高
+  const prevAutoRowHeightRef = useRef(autoRowHeight === true);
+  useEffect(() => {
+    const next = autoRowHeight === true;
+    if (prevAutoRowHeightRef.current === next) {
+      return;
+    }
+    prevAutoRowHeightRef.current = next;
+    if (!next) {
+      if (rowRORef.current) {
+        rowRORef.current.disconnect();
+        rowRORef.current = null;
+      }
+      if (rowsRegistryRef.current) {
+        rowsRegistryRef.current.clear();
+      }
+      virtualizer.measure();
+    }
+  }, [autoRowHeight]);
 
   // overscanCount prop 变化时同步基础缓冲
   useEffect(() => {

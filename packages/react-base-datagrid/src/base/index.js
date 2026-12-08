@@ -476,7 +476,7 @@ class BaseDataGrid extends React.Component {
       allColumns: [...left, ...middle, ...right]
     };
 
-    if (props.virtual === false && props.autoRowHeight === true) {
+    if (props.autoRowHeight === true) {
       attrs.autoItemSize = true;
     }
 
