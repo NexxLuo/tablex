@@ -293,4 +293,81 @@ describe("基础渲染与虚拟窗口", () => {
       }
     }
   });
+
+  it("autoHeight + autoRowHeight 全量测量撑开表格高度且无内部纵向滚动条，超 maxHeight 时恢复纵向滚动", async () => {
+    const heights = [100, 150, 200, 250, 300]; // 总高 1000px
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "offsetHeight"
+    );
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get() {
+        if (this.classList && this.classList.contains("tablex-table-row")) {
+          const idx = Number(this.dataset.rowindex);
+          if (!isNaN(idx) && heights[idx] !== undefined) {
+            return heights[idx];
+          }
+          return 40;
+        }
+        return origOffsetHeight && origOffsetHeight.get
+          ? origOffsetHeight.get.call(this)
+          : 0;
+      }
+    });
+
+    try {
+      const data = makeData(5);
+      const { container, rerender } = render(
+        <DataGrid
+          rowKey="id"
+          columns={columns}
+          data={data}
+          autoHeight={true}
+          autoRowHeight={true}
+          __testHeight={400}
+        />
+      );
+
+      // 无 maxHeight：5 行全部挂载，表体滚动容器高度等于实测总高 1000px 且禁止内部纵向滚动
+      await waitFor(() => {
+        const scroller = container.querySelector(".tablex-main .tablex-table-body > div");
+        expect(scroller).not.toBeNull();
+        expect(scroller.style.height).toBe("1000px");
+      });
+
+      expect(mountedRows(container).length).toBe(5);
+      const scroller = container.querySelector(".tablex-main .tablex-table-body > div");
+      expect(scroller.style.overflowY).toBe("hidden");
+      expect(scroller.firstElementChild.style.height).toBe("1000px");
+
+      // 设置 maxHeight 小于实测总高时：受 maxHeight 限制并恢复内部纵向滚动
+      rerender(
+        <DataGrid
+          rowKey="id"
+          columns={columns}
+          data={data}
+          autoHeight={true}
+          autoRowHeight={true}
+          maxHeight={300}
+          __testHeight={400}
+        />
+      );
+      await waitFor(() => {
+        const cappedScroller = container.querySelector(".tablex-main .tablex-table-body > div");
+        expect(cappedScroller.style.height).toBe("258px"); // 300 - header(40) - border(2)
+        expect(cappedScroller.style.overflow).toBe("auto");
+      });
+    } finally {
+      if (origOffsetHeight) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "offsetHeight",
+          origOffsetHeight
+        );
+      } else {
+        delete HTMLElement.prototype.offsetHeight;
+      }
+    }
+  });
 });

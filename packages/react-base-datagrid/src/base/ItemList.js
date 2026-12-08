@@ -122,12 +122,19 @@ class ItemList extends React.Component {
       );
     }
 
+    const noScroll = this.props.autoHeightNoScroll === true;
+    const autoHeightBody =
+      noScroll && itemData && itemData.autoItemSize === true;
+    const overflowStyle = noScroll
+      ? { overflowX: "auto", overflowY: "hidden" }
+      : { overflow: "auto" };
+
     return (
       <div
         style={{
           position: "relative",
-          height: height,
-          overflow: "auto",
+          height: autoHeightBody ? "auto" : height,
+          ...overflowStyle,
           direction: "ltr",
           ...style
         }}

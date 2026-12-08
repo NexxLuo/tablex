@@ -1050,6 +1050,7 @@ class DataList extends Component {
       itemData: itemData,
       ref: listRef,
       outerRef: outerRef,
+      autoHeightNoScroll: this.props.autoHeightNoScroll === true,
       // 中栏标记：PaneRows 将其滚动容器注册为共享 virtualizer 的唯一 scroll element
       primary: this.props.primary === true
     };

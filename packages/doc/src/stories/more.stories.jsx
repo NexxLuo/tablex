@@ -423,11 +423,16 @@ export const Demo11 = {
   name: "自动行高，行高度随内容撑高",
   args: {
     autoRowHeight: true,
+    autoHeight: false,
   },
   argTypes: {
     autoRowHeight: {
       control: "boolean",
       description: "是否根据单元格内容自动计算行高",
+    },
+    autoHeight: {
+      control: "boolean",
+      description: "是否自动高度，为 true 时表格高度随内容自适应且内部不出现纵向滚动条",
     },
   },
   render: (args) => React.createElement(demo11, args),

@@ -138,6 +138,10 @@ function PaneRows(props, ref) {
     }
   };
 
+  const overflowStyle = api.autoHeightNoScroll
+    ? { overflowX: "auto", overflowY: "hidden" }
+    : { overflow: "auto" };
+
   return React.createElement(
     "div",
     {
@@ -145,7 +149,7 @@ function PaneRows(props, ref) {
       style: {
         position: "relative",
         height: height,
-        overflow: "auto",
+        ...overflowStyle,
         direction: "ltr",
         // 虚拟滚动自身管理内容定位，禁用浏览器滚动锚定，
         // 避免行高动态变化(totalSize变化)时锚定补偿与虚拟滚动互相干扰造成跳动/闪白

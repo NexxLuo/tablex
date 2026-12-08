@@ -40,7 +40,8 @@ class BaseDataGrid extends React.Component {
       hoverable: true,
       scrollbarX: 0,
       scrollbarY: 0,
-      needResetScrollbar: false
+      needResetScrollbar: false,
+      measuredRowsHeight: null
     };
   }
 
@@ -88,6 +89,13 @@ class BaseDataGrid extends React.Component {
         nextState.needResetScrollbar = true;
       }
       nextState.needResetScrollbar = true;
+
+      if (
+        (nextProps.autoHeight !== true || nextProps.autoRowHeight !== true) &&
+        prevState.measuredRowsHeight !== null
+      ) {
+        nextState.measuredRowsHeight = null;
+      }
 
       return nextState;
     }
@@ -337,10 +345,17 @@ class BaseDataGrid extends React.Component {
     return h;
   };
 
+  onAutoTotalSizeChange = totalRowsHeight => {
+    if (this.state.measuredRowsHeight !== totalRowsHeight) {
+      this.setState({ measuredRowsHeight: totalRowsHeight });
+    }
+  };
+
   getTableHeight = () => {
     let {
       rowHeight,
       autoHeight,
+      autoRowHeight,
       maxHeight,
       minHeight,
       showHeader,
@@ -351,7 +366,8 @@ class BaseDataGrid extends React.Component {
       data,
       formattedColumns,
       scrollbarX,
-      tableHeight: height
+      tableHeight: height,
+      measuredRowsHeight
     } = this.state;
     let maxDepth = formattedColumns.maxDepth;
 
@@ -378,14 +394,33 @@ class BaseDataGrid extends React.Component {
 
     let tableHeight = height;
     let tableBodyMinHeight = 100;
+    let isAutoHeightCapped = false;
 
     if (autoHeight === true || !tableHeight) {
-      let rh = 40;
-      if (typeof rowHeight === "number") {
-        rh = rowHeight;
+      let totalRowsHeight = 0;
+      if (
+        autoHeight === true &&
+        autoRowHeight === true &&
+        typeof measuredRowsHeight === "number" &&
+        measuredRowsHeight > 0
+      ) {
+        totalRowsHeight = measuredRowsHeight;
+      } else if (typeof rowHeight === "function") {
+        for (let i = 0; i < data.length; i++) {
+          let h = rowHeight(data[i], i);
+          totalRowsHeight += typeof h === "number" ? h : 40;
+        }
+        if (totalRowsHeight === 0) {
+          totalRowsHeight = tableBodyMinHeight;
+        }
+      } else {
+        let rh = typeof rowHeight === "number" ? rowHeight : 40;
+        totalRowsHeight = data.length * rh || tableBodyMinHeight;
       }
-      let totalRowsHeight = data.length * rh || tableBodyMinHeight;
       tableHeight = totalRowsHeight + headerHeight + scrollbarX + 2;
+      if (autoHeight === true) {
+        tableHeight = tableHeight + this.getFrozenHeight();
+      }
     }
 
     if (tableHeight < minHeight) {
@@ -394,9 +429,12 @@ class BaseDataGrid extends React.Component {
 
     if (tableHeight > maxHeight) {
       tableHeight = maxHeight;
+      if (autoHeight === true) {
+        isAutoHeightCapped = true;
+      }
     }
 
-    return { tableHeight, headerHeights, headerHeight };
+    return { tableHeight, headerHeights, headerHeight, isAutoHeightCapped };
   };
 
   // 汇总冻结行占位高度(与 Table.getPlaceholders 保持一致)，
@@ -439,7 +477,9 @@ class BaseDataGrid extends React.Component {
     let hasLeft = left.length > 0;
     let hasRight = right.length > 0;
 
-    let { tableHeight, headerHeight, headerHeights } = this.getTableHeight();
+    let { tableHeight, headerHeight, headerHeights, isAutoHeightCapped } =
+      this.getTableHeight();
+    let autoHeightNoScroll = autoHeight === true && !isAutoHeightCapped;
 
     let headStyle = {};
 
@@ -473,6 +513,7 @@ class BaseDataGrid extends React.Component {
       columnsDepth: maxDepth,
       headerHeight,
       headerRowHeight: headerHeights,
+      autoHeightNoScroll,
       allColumns: [...left, ...middle, ...right]
     };
 
@@ -508,10 +549,6 @@ class BaseDataGrid extends React.Component {
       if (autoHeight !== true) {
         sideTableScrollbarX = scrollbarX;
       }
-    }
-
-    if (autoHeight === true) {
-      tableHeight = tableHeight + this.getFrozenHeight();
     }
 
     let sideTableHeight = tableHeight - scrollbarX;
@@ -621,6 +658,10 @@ class BaseDataGrid extends React.Component {
             viewportHeight={bodyViewportHeight}
             overscanCount={props.overscanCount}
             autoRowHeight={props.autoRowHeight === true}
+            autoHeight={autoHeight === true}
+            hasMaxHeight={typeof props.maxHeight === "number" && props.maxHeight > 0}
+            autoHeightNoScroll={autoHeightNoScroll}
+            onTotalSizeChange={this.onAutoTotalSizeChange}
           >
             {content}
           </RowsProvider>

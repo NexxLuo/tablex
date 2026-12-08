@@ -80,14 +80,15 @@ class Demo extends React.Component {
   render() {
     let { data } = this.state
     let columns = this.getColumns()
-    let { autoRowHeight = true } = this.props
+    let { autoRowHeight = true, autoHeight = false } = this.props
     return (
-      <div style={{ height: '100%' }}><Table
+      <div style={autoHeight ? undefined : { height: '100%' }}><Table
         rowKey="id"
         columns={columns}
         data={data}
         selectMode="multiple"
         autoRowHeight={autoRowHeight}
+        autoHeight={autoHeight}
         orderNumber={true}
       /></div>
     )

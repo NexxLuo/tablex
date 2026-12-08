@@ -1,6 +1,7 @@
 import React, {
   createContext,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState
@@ -52,6 +53,10 @@ function RowsProvider(props) {
     viewportHeight,
     overscanCount = 5,
     autoRowHeight,
+    autoHeight,
+    hasMaxHeight,
+    autoHeightNoScroll,
+    onTotalSizeChange,
     children
   } = props;
 
@@ -88,6 +93,16 @@ function RowsProvider(props) {
   const layoutRORef = useRef(null);
   const scrollerWidthsRef = useRef(null); // WeakMap<el, lastWidth>
 
+  const placeholderHeight =
+    ((placeholders && placeholders.top) || 0) +
+    ((placeholders && placeholders.bottom) || 0);
+  // autoHeight 且无 maxHeight 上限时，表格需完整展示全部行且内部不出现纵向滚动条，
+  // 给 virtualizer 足够大的视口高度以一次挂载并测量全部行
+  const effectiveViewportHeight =
+    autoHeight === true && !hasMaxHeight
+      ? Math.max(viewportHeight || 0, 1e9)
+      : viewportHeight || 0;
+
   // 最新输入经 ref 透传给 virtualizer 闭包，保证选项函数引用稳定：
   // TanStack 的测量缓存(getMeasurements memo)以 getItemKey 等选项引用为
   // 缓存键，每次渲染传入新函数会导致 O(count) 全量测量重算
@@ -98,6 +113,7 @@ function RowsProvider(props) {
     rowHeight,
     placeholders,
     viewportHeight,
+    effectiveViewportHeight,
     overscanCount,
     autoRowHeight: autoRowHeight === true
   };
@@ -156,7 +172,7 @@ function RowsProvider(props) {
     // 首帧与测试环境(jsdom)下渲染结果确定；prop 变化经 useEffect 重新上报
     observeElementRect: (instance, cb) => {
       rectCbRef.current = cb;
-      cb({ width: 0, height: inputRef.current.viewportHeight || 0 });
+      cb({ width: 0, height: inputRef.current.effectiveViewportHeight || 0 });
     },
     // 滚动偏移自管理：保存上报回调，避免每次渲染重复订阅时重置滚动位置
     observeElementOffset: (instance, cb) => {
@@ -488,6 +504,7 @@ function RowsProvider(props) {
 
   api.virtualizer = virtualizer;
   api.autoRowHeight = autoRowHeight === true;
+  api.autoHeightNoScroll = autoHeightNoScroll === true;
   api.onPrimaryScroll = handlePrimaryScroll;
   api.onSideScroll = handleSideScroll;
   api.applyOffset = applyOffset;
@@ -694,12 +711,31 @@ function RowsProvider(props) {
     }
   };
 
-  // 视口高度 prop 变化(容器 resize)时刷新 rect(自定义观察器不自行跟踪)
+  // 视口高度 prop 变化(容器 resize / autoHeight 切换)时刷新 rect(自定义观察器不自行跟踪)
   useEffect(() => {
     if (rectCbRef.current) {
-      rectCbRef.current({ width: 0, height: viewportHeight || 0 });
+      rectCbRef.current({ width: 0, height: effectiveViewportHeight });
     }
-  }, [viewportHeight]);
+  }, [effectiveViewportHeight]);
+
+  // autoHeight + autoRowHeight：将 virtualizer 实测内容总高回传给 BaseDataGrid，
+  // 使表格外层与滚动容器随真实行高自适应，内部不出现纵向滚动条
+  const lastReportedTotalRef = useRef(null);
+  useLayoutEffect(() => {
+    if (
+      autoHeight !== true ||
+      autoRowHeight !== true ||
+      typeof onTotalSizeChange !== "function"
+    ) {
+      lastReportedTotalRef.current = null;
+      return;
+    }
+    const total = Math.max(0, virtualizer.getTotalSize() - placeholderHeight);
+    if (lastReportedTotalRef.current !== total) {
+      lastReportedTotalRef.current = total;
+      onTotalSizeChange(total);
+    }
+  });
 
   // autoRowHeight 动态关闭时清空动态测量缓存与观测状态，恢复固定/函数估算行高
   const prevAutoRowHeightRef = useRef(autoRowHeight === true);
