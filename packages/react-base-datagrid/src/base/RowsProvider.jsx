@@ -401,6 +401,10 @@ function RowsProvider(props) {
       measureTimerRef.current = setTimeout(() => {
         virtualizer.measure();
         if (inputRef.current.autoRowHeight === true) {
+          // measure() 仅清空 itemSizeCache、尚未重建 measurementsCache/flat；
+          // 必须先同步调用 getMeasurements() 刷新基准缓存，否则后续 resizeItem
+          // 与旧 flat 比较得出 delta=0 而跳过写入，导致全部行塌回 40px 重叠
+          virtualizer.getMeasurements();
           remeasureRegisteredRows();
         }
       }, 150);
@@ -659,6 +663,7 @@ function RowsProvider(props) {
   api.clearMeasurements = () => {
     virtualizer.measure();
     if (inputRef.current.autoRowHeight === true) {
+      virtualizer.getMeasurements();
       remeasureRegisteredRows();
     }
   };
@@ -711,8 +716,8 @@ function RowsProvider(props) {
     }
   };
 
-  // 视口高度 prop 变化(容器 resize / autoHeight 切换)时刷新 rect(自定义观察器不自行跟踪)
-  useEffect(() => {
+  // 视口高度 prop 变化(容器 resize / autoHeight 切换)时同步刷新 rect(自定义观察器不自行跟踪)
+  useLayoutEffect(() => {
     if (rectCbRef.current) {
       rectCbRef.current({ width: 0, height: effectiveViewportHeight });
     }

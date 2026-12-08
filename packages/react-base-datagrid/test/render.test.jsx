@@ -358,6 +358,30 @@ describe("基础渲染与虚拟窗口", () => {
         expect(cappedScroller.style.height).toBe("258px"); // 300 - header(40) - border(2)
         expect(cappedScroller.style.overflow).toBe("auto");
       });
+
+      // 模拟容器宽度变化 / resetAfterIndex 触发 measure() 清空缓存后，已挂载行仍保留实测高度，不塌回 40px
+      const tableRef = React.createRef();
+      rerender(
+        <DataGrid
+          ref={tableRef}
+          rowKey="id"
+          columns={columns}
+          data={data}
+          autoHeight={true}
+          autoRowHeight={true}
+          __testHeight={400}
+        />
+      );
+      await waitFor(() => {
+        const s = container.querySelector(".tablex-main .tablex-table-body > div");
+        expect(s.style.height).toBe("1000px");
+      });
+      tableRef.current.resetAfterIndex(0);
+      await waitFor(() => {
+        const r1 = container.querySelector('[data-rowindex="1"]');
+        expect(r1.style.top).toBe("100px");
+        expect(r1.style.minHeight).toBe("150px");
+      });
     } finally {
       if (origOffsetHeight) {
         Object.defineProperty(
