@@ -85,7 +85,7 @@ class Demo extends React.Component {
     } = this.props;
 
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <div
           style={{
             display: 'flex',

@@ -122,7 +122,7 @@ class Demo extends React.Component {
     let { orderNumber = true, selectMode = 'multiple' } = this.props
     let columns = this.getColumns()
     return (
-      <div style={{ height: 400 }}><Table
+      <div style={{ height: '100%' }}><Table
         rowKey="id"
         columns={columns}
         data={data}

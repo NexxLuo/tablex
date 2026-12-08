@@ -142,7 +142,7 @@ class Demo extends React.PureComponent {
     let { readOnly = true } = this.props
 
     return (
-      <div style={{ height: 400 }}><Table
+      <div style={{ height: '100%' }}><Table
         editTools={['edit', 'add', 'delete']}
         ref="etable"
         columns={this.columns}

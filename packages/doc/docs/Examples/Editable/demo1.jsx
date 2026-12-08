@@ -122,7 +122,7 @@ class Demo extends React.Component {
       validateTrigger = 'onChange',
     } = this.props;
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <Table
           rowKey="id"
           columns={columns}

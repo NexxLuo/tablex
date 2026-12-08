@@ -90,7 +90,7 @@ class Demo extends React.Component {
       let { columns, data } = this.state
       let { headerRowHeight = [30, 50, 70] } = this.props
       return (
-        <div style={{ height: 400 }}><Table
+        <div style={{ height: '100%' }}><Table
           rowKey="id"
           columns={columns}
           data={data}

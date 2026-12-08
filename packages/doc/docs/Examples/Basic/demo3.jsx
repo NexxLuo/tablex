@@ -72,7 +72,7 @@ class Demo extends React.Component {
       selectMode = 'multiple',
     } = this.props;
     return (
-      <div style={{ height: 400 }}><Table
+      <div style={{ height: '100%' }}><Table
         rowKey="id"
         columns={columns}
         data={data}

@@ -143,7 +143,7 @@ class Demo extends React.PureComponent {
     ]
 
     return (
-      <div style={{ height: 400 }}><Table
+      <div style={{ height: '100%' }}><Table
         ref="etable"
         columns={this.columns}
         dataSource={data}

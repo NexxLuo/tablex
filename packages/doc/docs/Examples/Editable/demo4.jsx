@@ -183,19 +183,21 @@ class Demo extends React.PureComponent {
     } = this.props
 
     return (
-      <div>
-        <Input
-          value={count}
-          onChange={this.onChange.bind(this)}
-          style={{ margin: '10px 0' }}
-        ></Input>
-        <Button
-          onClick={this.complete.bind(this)}
-          style={{ margin: '10px 0' }}
-        >
-          完成
-        </Button>
-        <div style={{ height: 400 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div style={{ flexShrink: 0 }}>
+          <Input
+            value={count}
+            onChange={this.onChange.bind(this)}
+            style={{ margin: '10px 0' }}
+          ></Input>
+          <Button
+            onClick={this.complete.bind(this)}
+            style={{ margin: '10px 0' }}
+          >
+            完成
+          </Button>
+        </div>
+        <div style={{ flex: 1, minHeight: 0 }}>
           <Table
             ref="etable"
             columns={this.columns}

@@ -124,7 +124,7 @@ class Demo extends React.Component {
     let { columns, data } = this.state
     let { ignoreEmptyRow = true } = this.props
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <Table
           rowKey="id"
           ref="tb"

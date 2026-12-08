@@ -84,7 +84,7 @@ class Demo extends React.Component {
     let { columns, data } = this.state
     let { expandRowHeight = 100 } = this.props
     return (
-      <div style={{ height: 400 }}><Table
+      <div style={{ height: '100%' }}><Table
         rowKey="id"
         columns={columns}
         expandRowHeight={expandRowHeight}

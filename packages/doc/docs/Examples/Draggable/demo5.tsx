@@ -111,7 +111,7 @@ export default class Demo extends React.Component<any, any> {
     let { dragHandleSelector = '.customDragHandle' } = this.props;
 
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <DraggableTable
           rowKey="id"
           columns={columns}

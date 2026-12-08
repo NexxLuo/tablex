@@ -420,7 +420,7 @@ class Demo extends Component {
       isAppend = true,
     } = this.props;
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <Table
           rowKey="id"
           editable={editable}

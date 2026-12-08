@@ -141,7 +141,7 @@ class Demo extends Component {
 
   render() {
     return (
-      <div style={{ height: 600 }}><DraggableTable
+      <div style={{ height: '100%' }}><DraggableTable
         rowKey="id"
         expandColumnKey="column-1"
         editable={true}

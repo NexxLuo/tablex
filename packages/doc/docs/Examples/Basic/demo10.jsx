@@ -58,7 +58,7 @@ class Demo extends React.Component {
       let { columns, data } = this.state
       let { bordered = false, striped = false, hoverable = false } = this.props
       return (
-        <div style={{ height: 400 }}><Table
+        <div style={{ height: '100%' }}><Table
           rowKey="id"
           columns={columns}
           data={data}

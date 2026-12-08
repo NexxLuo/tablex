@@ -103,7 +103,7 @@ export default class Demo extends React.Component<any,any> {
   let { useDragHandle = true, allowDragLevel = true } = this.props;
   
       return (
-        <div style={{ height: 400 }}><DraggableTable
+        <div style={{ height: '100%' }}><DraggableTable
           rowKey="id"
           columns={columns}
           data={data}

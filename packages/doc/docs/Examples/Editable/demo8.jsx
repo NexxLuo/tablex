@@ -225,7 +225,7 @@ class Demo extends React.Component {
       checkStrictly = false,
     } = this.props;
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <Table
           header={() => {
             return (

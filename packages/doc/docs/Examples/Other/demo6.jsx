@@ -117,7 +117,7 @@ class Demo extends React.Component {
       showSummary = true,
     } = this.props
     return (
-      <div style={{ height: 400 }}>
+      <div style={{ height: '100%' }}>
         <Table
           rowKey="id"
           ref="tb"

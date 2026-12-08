@@ -151,7 +151,7 @@ class Demo extends React.Component {
       }
       let renderedColumns = columns.map(enhanceHeaderCell)
       return (
-        <div style={{ height: 400 }}><Table
+        <div style={{ height: '100%' }}><Table
           rowKey="id"
           columns={renderedColumns}
           data={data}

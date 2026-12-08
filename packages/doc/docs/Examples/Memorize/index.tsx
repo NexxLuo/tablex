@@ -131,31 +131,35 @@ class EditDemo extends React.Component<any, any> {
     let { columns, data } = this.state;
 
     return (
-      <div style={{ height: 400 }}>
-        <Table
-          ref={this.tableRef}
-          rowKey="id"
-          columns={columns}
-          data={data}
-          tableId="memorize_demo"
-          columnDropMenu={true}
-          settable={true}
-          editable={true}
-          isAppend={true}
-          validateTrigger="onChange"
-          onEditSave={(changed, nextData) => {
-            this.setState({ data: nextData });
-          }}
-        />
-        <Button
-          onClick={() => {
-            console.log('data:', this.state.data);
-            console.log('data 1:',this.tableRef.current.api.getAllData().data);
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <Table
+            ref={this.tableRef}
+            rowKey="id"
+            columns={columns}
+            data={data}
+            tableId="memorize_demo"
+            columnDropMenu={true}
+            settable={true}
+            editable={true}
+            isAppend={true}
+            validateTrigger="onChange"
+            onEditSave={(changed, nextData) => {
+              this.setState({ data: nextData });
+            }}
+          />
+        </div>
+        <div style={{ flexShrink: 0, paddingTop: 8 }}>
+          <Button
+            onClick={() => {
+              console.log('data:', this.state.data);
+              console.log('data 1:',this.tableRef.current.api.getAllData().data);
 
-          }}
-        >
-          获取数据
-        </Button>
+            }}
+          >
+            获取数据
+          </Button>
+        </div>
       </div>
     );
   }

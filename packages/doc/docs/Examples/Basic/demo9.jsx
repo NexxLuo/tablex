@@ -58,7 +58,7 @@ class Demo extends React.Component {
       let { columns, data } = this.state
       let { showHeader = false } = this.props
       return (
-        <div style={{ height: 400 }}><Table rowKey="id" columns={columns} data={data} showHeader={showHeader} /></div>
+        <div style={{ height: '100%' }}><Table rowKey="id" columns={columns} data={data} showHeader={showHeader} /></div>
       )
     }
   }
