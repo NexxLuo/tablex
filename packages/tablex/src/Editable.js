@@ -1216,16 +1216,22 @@ class EditableTable extends React.Component {
     this.setState(nextState);
   };
 
-  endEdit = (callback, finalData = null) => {
+  endEdit = (callback, finalData = null, propsDataVersion = null) => {
     this.syncStoreFromState();
     let arr = this.editStore.getChangedRows({ ignoreEmptyRow: false });
 
     let { keys, rows } = this.filterSelectedRowKeys();
 
+    // 若保存回调(onEditSave/onComplete)期间父组件已推送新的 props.data/dataSource，
+    // 则以已同步到 editStore 的最新数据为准，避免用保存前快照 finalData 覆盖父组件新数据
+    const hasFreshPropsData =
+      propsDataVersion !== null &&
+      this.state._propsDataVersion !== propsDataVersion;
+
     // 提交编辑会话：返回顶层浅拷贝数组以刷新 Table 汇总/合并缓存，不深拷贝行对象
     let savedData = this.editStore.commit({
       dataControled: this.state.dataControled === true,
-      finalData
+      finalData: hasFreshPropsData ? this.editStore.data : finalData
     });
 
     this.rowsAttribute = [];
@@ -1651,6 +1657,7 @@ class EditableTable extends React.Component {
     }
 
     let fn = this.props.onComplete;
+    const propsDataVersionBeforeSave = this.state._propsDataVersion;
 
     if (typeof fn === "function") {
       fn(changedState);
@@ -1664,7 +1671,7 @@ class EditableTable extends React.Component {
       this.props.onEditSave(changedRows, changedState.data, this.editType);
     }
 
-    this.endEdit(callBack, changedState.data);
+    this.endEdit(callBack, changedState.data, propsDataVersionBeforeSave);
     return bl;
   };
 
@@ -1744,6 +1751,7 @@ class EditableTable extends React.Component {
     let onEditSave = this.props.onEditSave;
 
     if (typeof onEditSave === "function") {
+      const propsDataVersionBeforeSave = this.state._propsDataVersion;
       this.setState({ editSaveLoading: true });
 
       let fn = onEditSave(changedRows, newRows, this.editType);
@@ -1753,7 +1761,7 @@ class EditableTable extends React.Component {
         if (fn.constructor && fn.constructor.name === "Promise") {
           fn.then(
             () => {
-              this.endEdit(callBack, newRows);
+              this.endEdit(callBack, newRows, propsDataVersionBeforeSave);
             },
             e => {
               if (e) {
@@ -1764,11 +1772,11 @@ class EditableTable extends React.Component {
           );
         } else {
           this.setState({ editSaveLoading: false }, () => {
-            this.endEdit(callBack, newRows);
+            this.endEdit(callBack, newRows, propsDataVersionBeforeSave);
           });
         }
       } else {
-        this.endEdit(callBack, newRows);
+        this.endEdit(callBack, newRows, propsDataVersionBeforeSave);
       }
     } else {
       this.endEdit(callBack, newRows);
@@ -1891,6 +1899,17 @@ class EditableTable extends React.Component {
 
       //don`t call onEditSave when table is Editing ,oterwise can`t rollback deleted data
       if (isEditing !== true && typeof onEditSave === "function") {
+        const propsDataVersionBeforeDelete = this.state._propsDataVersion;
+        const applyDeleteState = () => {
+          if (this.state._propsDataVersion !== propsDataVersionBeforeDelete) {
+            this.syncStoreFromState();
+            const { data: _ignoredData, ...restState } = nextState;
+            this.setState(restState);
+          } else {
+            this.setState(nextState);
+          }
+        };
+
         this.setState({ deleteLoading: true });
 
         let fn = onEditSave(deletedRows, newData, this.editType);
@@ -1899,7 +1918,7 @@ class EditableTable extends React.Component {
           if (fn.constructor && fn.constructor.name === "Promise") {
             fn.then(
               () => {
-                this.setState(nextState);
+                applyDeleteState();
               },
               e => {
                 if (e) {
@@ -1909,10 +1928,10 @@ class EditableTable extends React.Component {
               }
             );
           } else {
-            this.setState(nextState);
+            applyDeleteState();
           }
         } else {
-          this.setState(nextState);
+          applyDeleteState();
         }
       } else {
         this.setState(nextState);

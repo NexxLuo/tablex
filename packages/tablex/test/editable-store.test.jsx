@@ -1,4 +1,5 @@
 import React from "react";
+import { flushSync } from "react-dom";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import Table from "../src/index.js";
@@ -535,5 +536,289 @@ describe("EditStore 三模式契约与回归测试", () => {
     expect(hasKeyInArray(large, "k-0")).toBe(true);
     expect(hasKeyInArray(large, "k-999")).toBe(true);
     expect(hasKeyInArray(large, "missing")).toBe(false);
+  });
+
+  it("onEditSave 中父组件同步更新 dataSource（如清除 __validate 错误）后，endEdit 不应用保存前快照覆盖新数据", async () => {
+    const tableRef = React.createRef();
+
+    function ImportLikeWrapper() {
+      const [dataSource, setDataSource] = React.useState([
+        {
+          __row_key: "row-1",
+          code: "bad",
+          __validate: {
+            code: { error: true, msg: "编码格式错误", title: "编码" }
+          }
+        }
+      ]);
+
+      const onEditSave = (changedRows, allRows, type) => {
+        if (type === "edit") {
+          const next = [...dataSource];
+          changedRows.forEach(row => {
+            const target = next.find(i => i.__row_key === row.__row_key);
+            for (let field in target) {
+              if (field === "__validate" || field === "__row_key") continue;
+              target[field] = row[field];
+              target.__validate[field] = { error: false, msg: "", title: "" };
+            }
+          });
+          // 模拟 React 17 async/microtask 中 setState 立即提交父组件更新
+          flushSync(() => {
+            setDataSource(next.slice());
+          });
+        }
+      };
+
+      const columns = [
+        {
+          key: "error_info",
+          dataIndex: "error_info",
+          title: "状态",
+          width: 60,
+          render: (_, record) => {
+            const hasErr = Boolean(record.__validate?.code?.error);
+            return (
+              <span data-testid="error-status">{hasErr ? "error" : "ok"}</span>
+            );
+          }
+        },
+        {
+          key: "code",
+          dataIndex: "code",
+          title: "编码",
+          width: 160,
+          onCell: record => {
+            const info = record.__validate?.code || { error: false, msg: "" };
+            if (info.error && !tableRef.current?.isEditing()) {
+              return {
+                style: {
+                  boxShadow: "0px 0px 3px red inset",
+                  borderRadius: "2px"
+                },
+                title: info.msg
+              };
+            }
+            return { title: "" };
+          },
+          editor: (value, row, index, onChange) => (
+            <input
+              data-testid="code-input"
+              value={value == null ? "" : value}
+              onChange={e => onChange({ code: e.target.value })}
+            />
+          )
+        }
+      ];
+
+      return (
+        <Table
+          ref={tableRef}
+          rowKey="__row_key"
+          editable={true}
+          validateTrigger="onChange"
+          editTools={["edit", "delete"]}
+          dataSource={dataSource}
+          columns={columns}
+          onEditSave={onEditSave}
+          __testHeight={300}
+        />
+      );
+    }
+
+    const { container, getByTestId } = render(<ImportLikeWrapper />);
+
+    // 初始展示错误状态与错误单元格样式
+    expect(getByTestId("error-status").textContent).toBe("error");
+    const getCodeCell = () =>
+      container.querySelector('.tablex-table-row-cell[data-columnkey="code"]');
+    expect(getCodeCell().getAttribute("title")).toBe("编码格式错误");
+    expect(getCodeCell().style.boxShadow).toContain("red");
+
+    // 点击编辑按钮，输入正确值
+    const editBtn = Array.from(container.querySelectorAll("button")).find(btn =>
+      btn.textContent.includes("编辑")
+    );
+    fireEvent.click(editBtn);
+    const input = await waitFor(() => getByTestId("code-input"));
+    fireEvent.change(input, { target: { value: "good" } });
+    await waitFor(() => expect(input.value).toBe("good"));
+
+    // 点击内置“确定”按钮完成编辑
+    const okBtn = Array.from(container.querySelectorAll("button")).find(btn =>
+      btn.textContent.includes("确定")
+    );
+    fireEvent.click(okBtn);
+
+    await waitFor(() => {
+      expect(tableRef.current.isEditing()).toBe(false);
+    });
+
+    // 完成后应保留父组件清除错误后的新数据，不再展示错误样式与错误信息
+    expect(getByTestId("error-status").textContent).toBe("ok");
+    expect(getCodeCell().textContent).toContain("good");
+    expect(getCodeCell().getAttribute("title")).toBe("");
+    expect(getCodeCell().style.boxShadow).toBe("");
+    expect(tableRef.current.api.getData()[0].__validate.code.error).toBe(false);
+
+    // 再次进入编辑后点取消，仍应保持正确值与无错误状态
+    const editBtn2 = Array.from(container.querySelectorAll("button")).find(btn =>
+      btn.textContent.includes("编辑")
+    );
+    fireEvent.click(editBtn2);
+    await waitFor(() => expect(getByTestId("code-input").value).toBe("good"));
+    const cancelBtn = Array.from(container.querySelectorAll("button")).find(btn =>
+      btn.textContent.includes("取消")
+    );
+    fireEvent.click(cancelBtn);
+    await waitFor(() => expect(tableRef.current.isEditing()).toBe(false));
+    expect(getByTestId("error-status").textContent).toBe("ok");
+    expect(getCodeCell().getAttribute("title")).toBe("");
+  });
+
+  it("onEditSave 返回 Promise 且在 resolve 前更新父组件 dataSource 时，endEdit 不应覆盖父组件新数据", async () => {
+    const tableRef = React.createRef();
+
+    function AsyncSaveWrapper() {
+      const [dataSource, setDataSource] = React.useState([
+        { id: "r1", name: "旧值", serverTag: "old", hasError: true }
+      ]);
+
+      const onEditSave = changedRows => {
+        return new Promise(resolve => {
+          setTimeout(() => {
+            setDataSource([
+              {
+                id: "r1",
+                name: changedRows[0].name,
+                serverTag: "from-server",
+                hasError: false
+              }
+            ]);
+            setTimeout(resolve, 10);
+          }, 10);
+        });
+      };
+
+      const columns = [
+        {
+          key: "name",
+          dataIndex: "name",
+          title: "名称",
+          width: 150,
+          editor: (value, row, index, onChange) => (
+            <input
+              data-testid="async-name-input"
+              value={value == null ? "" : value}
+              onChange={e => onChange({ name: e.target.value })}
+            />
+          )
+        },
+        {
+          key: "serverTag",
+          dataIndex: "serverTag",
+          title: "服务端标记",
+          width: 150
+        }
+      ];
+
+      return (
+        <Table
+          ref={tableRef}
+          rowKey="id"
+          editable={true}
+          editTools={["edit"]}
+          dataSource={dataSource}
+          columns={columns}
+          onEditSave={onEditSave}
+          __testHeight={300}
+        />
+      );
+    }
+
+    const { container, getByTestId } = render(<AsyncSaveWrapper />);
+
+    const editBtn = Array.from(container.querySelectorAll("button")).find(btn =>
+      btn.textContent.includes("编辑")
+    );
+    fireEvent.click(editBtn);
+    const input = await waitFor(() => getByTestId("async-name-input"));
+    fireEvent.change(input, { target: { value: "新值" } });
+    await waitFor(() => expect(input.value).toBe("新值"));
+
+    const okBtn = Array.from(container.querySelectorAll("button")).find(btn =>
+      btn.textContent.includes("确定")
+    );
+    fireEvent.click(okBtn);
+
+    await waitFor(() => expect(tableRef.current.isEditing()).toBe(false));
+    expect(container.textContent).toContain("from-server");
+    expect(tableRef.current.api.getData()[0].hasError).toBe(false);
+    expect(tableRef.current.api.getData()[0].serverTag).toBe("from-server");
+  });
+
+  it("completeEdit 中 onComplete 同步更新父组件 dataSource 时，endEdit 不应覆盖父组件新数据", async () => {
+    const tableRef = React.createRef();
+
+    function CompleteEditWrapper() {
+      const [dataSource, setDataSource] = React.useState([
+        { id: "r1", name: "旧值", cleaned: false }
+      ]);
+
+      const onComplete = changedState => {
+        flushSync(() => {
+          setDataSource([
+            { id: "r1", name: changedState.changed[0].name, cleaned: true }
+          ]);
+        });
+      };
+
+      const columns = [
+        {
+          key: "name",
+          dataIndex: "name",
+          title: "名称",
+          width: 150,
+          editor: (value, row, index, onChange) => (
+            <input
+              data-testid="complete-name-input"
+              value={value == null ? "" : value}
+              onChange={e => onChange({ name: e.target.value })}
+            />
+          )
+        },
+        {
+          key: "cleaned",
+          dataIndex: "cleaned",
+          title: "已清理",
+          width: 100,
+          render: val => (val ? "YES" : "NO")
+        }
+      ];
+
+      return (
+        <Table
+          ref={tableRef}
+          rowKey="id"
+          editable={true}
+          editTools={["edit"]}
+          dataSource={dataSource}
+          columns={columns}
+          onComplete={onComplete}
+          __testHeight={300}
+        />
+      );
+    }
+
+    const { container, getByTestId } = render(<CompleteEditWrapper />);
+    tableRef.current.api.edit();
+    const input = await waitFor(() => getByTestId("complete-name-input"));
+    fireEvent.change(input, { target: { value: "改后值" } });
+    await waitFor(() => expect(input.value).toBe("改后值"));
+
+    await tableRef.current.api.completeEdit();
+    await waitFor(() => expect(tableRef.current.isEditing()).toBe(false));
+    expect(container.textContent).toContain("YES");
+    expect(tableRef.current.api.getData()[0].cleaned).toBe(true);
   });
 });
