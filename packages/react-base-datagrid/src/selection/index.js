@@ -19,11 +19,11 @@ import { createSignal, useSelector, hasKeyInArray } from "../signal";
  * 表头全选框：订阅选中态 signals，全选/半选变化直达重渲
  */
 function HeadCheckbox({ grid }) {
-  // selector 化订阅：仅"存在勾选/存在半选"的布尔变化时重渲
-  const hasChecked = useSelector(
-    grid.checkedKeysSignal,
-    keys => keys.length > 0
-  );
+  // selector 化订阅：在 未选(0) / 部分选(1) / 全选(2) 状态切换时重渲
+  const checkState = useSelector(grid.checkedKeysSignal, keys => {
+    if (keys.length === 0) return 0;
+    return grid.isCheckedAll(grid.state.disabledCheckedKeys) ? 2 : 1;
+  });
   const hasHalfChecked = useSelector(
     grid.halfCheckedKeysSignal,
     keys => keys.length > 0
@@ -39,13 +39,11 @@ function HeadCheckbox({ grid }) {
     indeterminate: false
   };
 
-  let isCheckedAll = grid.isCheckedAll(grid.state.disabledCheckedKeys);
-
   if (flatData.length > 0) {
-    if (isCheckedAll === true) {
+    if (checkState === 2) {
       attr.checked = true;
     } else {
-      if (hasChecked || hasHalfChecked) {
+      if (checkState === 1 || hasHalfChecked) {
         attr.indeterminate = true;
       }
     }
@@ -648,11 +646,11 @@ class SelectionGrid extends Component {
     }
   };
 
-  call_onCheckAll = ({ keys, rows, changed }) => {
+  call_onCheckAll = ({ keys, rows, changed, callPropsFn = true }) => {
     let rfn_c = this.getRowSelection("onCheckAll");
     if (typeof rfn_c === "function") {
       rfn_c(true, rows, changed);
-    } else {
+    } else if (callPropsFn) {
       this.call_props_onSelectAll({
         selectedRowKeys: keys,
         selectedRows: rows
@@ -660,11 +658,11 @@ class SelectionGrid extends Component {
     }
   };
 
-  call_onUnCheckAll = ({ keys, rows, changed }) => {
+  call_onUnCheckAll = ({ keys, rows, changed, callPropsFn = true }) => {
     let rfn_c = this.getRowSelection("onCheckAll");
     if (typeof rfn_c === "function") {
       rfn_c(false, rows, changed);
-    } else {
+    } else if (callPropsFn) {
       this.call_props_onUnSelectAll({
         selectedRowKeys: keys,
         selectedRows: rows
@@ -1948,20 +1946,82 @@ class SelectionGrid extends Component {
     return matched;
   };
 
-  selectAll = silent => {
-    let { flatData, rowKey } = this.state;
+  selectAll = (silent = false) => {
+    let { flatData, rowKey, selectedRowKeys } = this.state;
 
     let nextKeys = [];
+    let nextRows = [];
 
     for (let i = 0; i < flatData.length; i++) {
-      nextKeys.push(flatData[i][rowKey]);
+      let d = flatData[i];
+      let k = d[rowKey];
+      if (!this.isDisabledSelect(k, d)) {
+        nextKeys.push(k);
+        nextRows.push(d);
+      }
     }
 
     if (silent === false) {
+      let { changedRows } = getSelectionChanged({
+        keyField: rowKey,
+        selectedRowKeys,
+        data: flatData,
+        triggerKeys: nextKeys,
+        selected: true
+      });
+
+      let nextState = {
+        selectedRowKeys: nextKeys,
+        selectedRows: nextRows
+      };
+
+      if (
+        this.isMultipleCheck() &&
+        this.getRowSelection("checkOnSelect") === true
+      ) {
+        let checkedKeys = [];
+        let checkedRows = [];
+
+        for (let i = 0; i < flatData.length; i++) {
+          let d = flatData[i];
+          let k = d[rowKey];
+          if (!this.isDisabledCheck(k, d)) {
+            checkedKeys.push(k);
+            checkedRows.push(d);
+          }
+        }
+
+        nextState.checkedKeys = checkedKeys;
+        nextState.checkedRows = checkedRows;
+        nextState.halfCheckedKeys = [];
+
+        this.call_onCheckAll({
+          rowData: null,
+          rowIndex: -1,
+          rowKey: "",
+          keys: checkedKeys,
+          rows: checkedRows,
+          changed: changedRows,
+          callPropsFn: false
+        });
+
+        this.call_onCheckChange({
+          rowData: null,
+          rowIndex: -1,
+          rowKey: "",
+          keys: checkedKeys,
+          rows: checkedRows,
+          halfKeys: [],
+          callPropsFn: false
+        });
+      }
+
+      this.setState(nextState);
+
       this.addAllSelected({
         keys: nextKeys,
-        rows: flatData,
-        changedRows: [],
+        rows: nextRows,
+        changedRows,
         quiet: false
       });
     }
@@ -1998,12 +2058,50 @@ class SelectionGrid extends Component {
     return nextRows;
   };
 
-  unSelectAll = silent => {
+  unSelectAll = (silent = false) => {
     if (silent === false) {
+      let { selectedRows, checkedRows } = this.state;
+
+      let nextState = {
+        selectedRowKeys: [],
+        selectedRows: []
+      };
+
+      if (
+        this.isEnableCheck() &&
+        this.getRowSelection("checkOnSelect") === true
+      ) {
+        nextState.checkedKeys = [];
+        nextState.checkedRows = [];
+        nextState.halfCheckedKeys = [];
+
+        this.call_onUnCheckAll({
+          rowData: null,
+          rowIndex: -1,
+          rowKey: "",
+          keys: [],
+          rows: [],
+          changed: checkedRows,
+          callPropsFn: false
+        });
+
+        this.call_onCheckChange({
+          rowData: null,
+          rowIndex: -1,
+          rowKey: "",
+          keys: [],
+          rows: [],
+          halfKeys: [],
+          callPropsFn: false
+        });
+      }
+
+      this.setState(nextState);
+
       this.removeAllSelected({
         keys: [],
         rows: [],
-        changedRows: [],
+        changedRows: selectedRows,
         quiet: false
       });
     }
