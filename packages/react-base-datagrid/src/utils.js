@@ -80,17 +80,26 @@ export function unflatten(flatData = [], idField, pidField, rootKey = "") {
     return [];
   }
 
-  const trav = parent => {
+  const trav = (parent, ancestors) => {
     const parentKey = getKey(parent);
-    if (parentKey in childrenToParents) {
+    if (
+      parentKey !== "" &&
+      !ancestors.has(parentKey) &&
+      parentKey in childrenToParents
+    ) {
+      const nextAncestors = new Set(ancestors);
+      nextAncestors.add(parentKey);
       return {
         ...parent,
-        children: childrenToParents[parentKey].map(child => trav(child))
+        children: childrenToParents[parentKey].map(child =>
+          trav(child, nextAncestors)
+        )
       };
     }
 
     return { ...parent };
   };
 
-  return childrenToParents[rootKey].map(child => trav(child));
+  const rootAncestors = new Set([rootKey]);
+  return childrenToParents[rootKey].map(child => trav(child, rootAncestors));
 }
