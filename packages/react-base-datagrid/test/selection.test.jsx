@@ -154,4 +154,61 @@ describe("selection（signal 直达重渲）", () => {
       expect(keys).toEqual(["row-0", "row-1", "row-2", "row-4", "row-5", "row-6"]);
     });
   });
+
+  it("actions.selectAll / unSelectAll 无参调用同步更新行高亮、复选框与表头全选框", async () => {
+    const actions = {};
+    const onSelectChange = vi.fn();
+    const onSelectAll = vi.fn();
+    const onUnSelectAll = vi.fn();
+    const { container } = render(
+      <DataGrid
+        rowKey="id"
+        columns={columns}
+        data={makeData(6)}
+        selectMode="multiple"
+        rowSelectClassName="my-selected"
+        actions={actions}
+        onSelectChange={onSelectChange}
+        onSelectAll={onSelectAll}
+        onUnSelectAll={onUnSelectAll}
+        __testHeight={400}
+      />
+    );
+    await waitFor(() =>
+      expect(container.querySelectorAll(".tablex-table-row").length).toBe(6)
+    );
+
+    // silent=true 时不改动状态也不触发回调
+    expect(actions.selectAll(true)).toHaveLength(6);
+    expect(container.querySelectorAll(".my-selected").length).toBe(0);
+    expect(onSelectChange).not.toHaveBeenCalled();
+
+    // 默认无参调用 selectAll()：行高亮、复选框、表头全选框均勾选，且回调各触发一次
+    actions.selectAll();
+    await waitFor(() => {
+      expect(container.querySelectorAll(".my-selected").length).toBe(6);
+      expect(
+        container.querySelectorAll(".tablex-table-row .tablex__checkbox--checked").length
+      ).toBe(6);
+      expect(
+        container.querySelector(".tablex-table-head-container .tablex__checkbox--checked")
+      ).toBeTruthy();
+    });
+    expect(onSelectAll).toHaveBeenCalledTimes(1);
+    expect(onSelectChange).toHaveBeenCalledTimes(1);
+
+    // 默认无参调用 unSelectAll()：清空行高亮与复选框
+    actions.unSelectAll();
+    await waitFor(() => {
+      expect(container.querySelectorAll(".my-selected").length).toBe(0);
+      expect(
+        container.querySelectorAll(".tablex-table-row .tablex__checkbox--checked").length
+      ).toBe(0);
+      expect(
+        container.querySelector(".tablex-table-head-container .tablex__checkbox--checked")
+      ).toBeNull();
+    });
+    expect(onUnSelectAll).toHaveBeenCalledTimes(1);
+    expect(onSelectChange).toHaveBeenCalledTimes(2);
+  });
 });

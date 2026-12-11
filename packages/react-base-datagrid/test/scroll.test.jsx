@@ -137,4 +137,52 @@ describe("虚拟滚动", () => {
     // start 对齐：第100行顶部 = 100*40 = 4000
     await waitFor(() => expect(Math.round(scroller.scrollTop)).toBe(4000));
   });
+
+  it("scrollToRow('start') 超过最大可滚动偏移时自动钳位，目标行上方不出现未渲染空白行", async () => {
+    const actions = {};
+    // 22 行 × 40px = 880px，表头 40px + 2px 边框 → 视口 798px（总高 840px）→ 最大可滚动偏移 = 880 - 798 = 82px
+    const { container } = render(
+      <DataGrid
+        rowKey="id"
+        columns={columns}
+        data={makeData(22)}
+        __testHeight={840}
+        actions={actions}
+      />
+    );
+    await waitFor(() => expect(rowIndexes(container)).toContain(0));
+
+    // 第 10 行顶部 400px > 最大可滚动偏移 82px：应钳位到 82px，且视口顶部的第 0~9 行全部已渲染无空白
+    actions.scrollToRow("row-10", "start");
+    const scroller = container.querySelector(".tablex-main .tablex-table-body > div");
+    await waitFor(() => {
+      expect(Math.round(scroller.scrollTop)).toBe(82);
+      const idxs = rowIndexes(container);
+      expect(idxs).toContain(0);
+      expect(idxs).toContain(2);
+      expect(idxs).toContain(10);
+      expect(idxs).toContain(21);
+    });
+
+    // 数据量小于视口（总高 880 <= 视口 1000）时，scrollToRow("start") 保持 offset=0 且首行不丢失
+    const actions2 = {};
+    const r2 = render(
+      <DataGrid
+        rowKey="id"
+        columns={columns}
+        data={makeData(22)}
+        __testHeight={1040}
+        actions={actions2}
+      />
+    );
+    await waitFor(() => expect(rowIndexes(r2.container)).toContain(0));
+    actions2.scrollToRow("row-15", "start");
+    const scroller2 = r2.container.querySelector(".tablex-main .tablex-table-body > div");
+    await waitFor(() => {
+      expect(Math.round(scroller2.scrollTop)).toBe(0);
+      const idxs = rowIndexes(r2.container);
+      expect(idxs).toContain(0);
+      expect(idxs).toContain(15);
+    });
+  });
 });

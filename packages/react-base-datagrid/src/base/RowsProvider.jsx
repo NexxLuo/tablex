@@ -185,20 +185,36 @@ function RowsProvider(props) {
   // 不走 virtualizer.scrollToOffset/scrollToIndex —— TanStack 3.x 的滚动命令为
   // 异步 rAF 状态机(含 iOS 手势处理)，与既有同步契约不一致
   const applyOffset = offset => {
-    offsetRef.current = offset;
     const el = primaryRef.current;
-    if (el && el.scrollTop !== offset) {
-      el.scrollTop = offset;
+    const totalSize = virtualizer.getTotalSize();
+    const viewportSize =
+      el && el.clientHeight > 0
+        ? el.clientHeight
+        : inputRef.current.viewportHeight || 0;
+    const maxScrollOffset = Math.max(0, totalSize - viewportSize);
+    let nextOffset = Math.max(0, Math.min(offset || 0, maxScrollOffset));
+
+    if (el) {
+      if (el.scrollTop !== nextOffset) {
+        el.scrollTop = nextOffset;
+      }
+      // 真实浏览器下 clientHeight > 0，读取浏览器实际钳位后的 scrollTop
+      // （涵盖横向滚动条占高、边框、子像素舍入等差异），确保 DOM 与 virtualizer 严格一致
+      if (el.clientHeight > 0) {
+        nextOffset = el.scrollTop;
+      }
     }
+
+    offsetRef.current = nextOffset;
     sideScrollersRef.current.forEach(s => {
-      if (s.scrollTop !== offset) {
-        s.scrollTop = offset;
+      if (s.scrollTop !== nextOffset) {
+        s.scrollTop = nextOffset;
       }
     });
     // jsdom 等环境 scrollTop 赋值不派发 scroll 事件，手动上报视口偏移；
     // 浏览器中随后的 scroll 事件因 offset 无变化被 handlePrimaryScroll 跳过
     if (offsetCbRef.current) {
-      offsetCbRef.current(offset);
+      offsetCbRef.current(nextOffset);
     }
   };
 
@@ -672,19 +688,28 @@ function RowsProvider(props) {
   // 尺寸取自共享 virtualizer 测量缓存(实测值优先，未测行为估算值)
   api.getOffsetForIndexAlignment = (index, align = "auto") => {
     const count = virtualizer.options.count;
-    const viewportSize = inputRef.current.viewportHeight || 0;
+    if (count <= 0) {
+      return 0;
+    }
+    const el = primaryRef.current;
+    const viewportSize =
+      el && el.clientHeight > 0
+        ? el.clientHeight
+        : inputRef.current.viewportHeight || 0;
 
     index = Math.max(0, Math.min(index, count - 1));
 
-    let itemStart = 0;
-    for (let k = 0; k < index; k++) {
-      const m = virtualizer.measurementsCache[k];
-      itemStart += m ? m.size : 40;
-    }
-    const mk = virtualizer.measurementsCache[index];
+    const measurements = virtualizer.getMeasurements();
+    const totalSize = virtualizer.getTotalSize();
+    const mk = measurements[index];
+    const itemStart = mk ? mk.start : index * 40;
     const itemH = mk ? mk.size : 40;
 
-    const maxOffset = itemStart;
+    // 滚动偏移不得超过最大可滚动距离(totalSize - viewportSize)，
+    // 否则浏览器钳位 scrollTop 后与 virtualizer 的 scrollOffset 脱节，
+    // 导致目标行上方出现未渲染的空白区域
+    const lastItemOffset = Math.max(0, totalSize - viewportSize);
+    const maxOffset = Math.min(lastItemOffset, itemStart);
     const minOffset = Math.max(0, itemStart - viewportSize + itemH);
 
     const current = offsetRef.current;
@@ -704,17 +729,36 @@ function RowsProvider(props) {
       case "start":
         return maxOffset;
       case "end":
-        return minOffset;
+        return Math.min(lastItemOffset, minOffset);
       case "center":
-        return Math.round(minOffset + (maxOffset - minOffset) / 2);
+        return Math.min(
+          lastItemOffset,
+          Math.round(minOffset + (maxOffset - minOffset) / 2)
+        );
       case "auto":
       default:
         if (current >= minOffset && current <= maxOffset) {
-          return current;
+          return Math.min(lastItemOffset, current);
         }
-        return current < minOffset ? minOffset : maxOffset;
+        return current < minOffset
+          ? Math.min(lastItemOffset, minOffset)
+          : maxOffset;
     }
   };
+
+  // 数据收缩（如折叠树节点/筛选）导致可滚动上限低于当前偏移时，立即同步钳位，避免闪白
+  useLayoutEffect(() => {
+    const totalSize = virtualizer.getTotalSize();
+    const el = primaryRef.current;
+    const viewportSize =
+      el && el.clientHeight > 0
+        ? el.clientHeight
+        : effectiveViewportHeight || 0;
+    const maxScrollOffset = Math.max(0, totalSize - viewportSize);
+    if (offsetRef.current > maxScrollOffset) {
+      applyOffset(maxScrollOffset);
+    }
+  }, [itemCount, effectiveViewportHeight]);
 
   // 视口高度 prop 变化(容器 resize / autoHeight 切换)时同步刷新 rect(自定义观察器不自行跟踪)
   useLayoutEffect(() => {

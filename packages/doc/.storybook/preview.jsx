@@ -1,5 +1,6 @@
 import React from "react";
 import { addons } from "storybook/preview-api";
+import "antd/dist/antd.css";
 import "../docs/Examples/Other/styles.css";
 import "./docs.css";
 

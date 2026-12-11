@@ -551,5 +551,69 @@ describe("EditableTable 关键开关与生命周期回归测试", () => {
       expect(onSelectChange).toHaveBeenCalledTimes(1);
       expect(onSelectChange.mock.calls[0][0]).not.toContain("sel-0");
     });
+
+    it("非受控模式下调用 actions.filterData 后，父组件无关重渲不会重置筛选结果", async () => {
+      const actions = {};
+      const data = [
+        { id: "r1", name: "苹果" },
+        { id: "r2", name: "香蕉" },
+        { id: "r3", name: "青苹果" }
+      ];
+      const columns = [
+        { key: "id", dataIndex: "id", title: "ID", width: 100 },
+        { key: "name", dataIndex: "name", title: "名称", width: 150 }
+      ];
+
+      function FilterWrapper() {
+        const [status, setStatus] = React.useState("init");
+        return (
+          <div>
+            <button
+              data-testid="btn-filter"
+              onClick={() => {
+                actions.filterData(d => d.name.includes("苹果"));
+                setStatus("filtered");
+              }}
+            >
+              筛选
+            </button>
+            <button
+              data-testid="btn-reset"
+              onClick={() => {
+                actions.filterData(() => true);
+                setStatus("reset");
+              }}
+            >
+              重置
+            </button>
+            <span data-testid="status">{status}</span>
+            <Table
+              rowKey="id"
+              actions={actions}
+              data={data}
+              columns={columns}
+              __testHeight={300}
+            />
+          </div>
+        );
+      }
+
+      const { container, getByTestId } = render(<FilterWrapper />);
+      await waitFor(() =>
+        expect(container.querySelectorAll(".tablex-table-row").length).toBe(3)
+      );
+
+      fireEvent.click(getByTestId("btn-filter"));
+      await waitFor(() => {
+        expect(getByTestId("status").textContent).toBe("filtered");
+        expect(container.querySelectorAll(".tablex-table-row").length).toBe(2);
+      });
+
+      fireEvent.click(getByTestId("btn-reset"));
+      await waitFor(() => {
+        expect(getByTestId("status").textContent).toBe("reset");
+        expect(container.querySelectorAll(".tablex-table-row").length).toBe(3);
+      });
+    });
   });
 });

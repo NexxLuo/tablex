@@ -15,6 +15,7 @@ import demo10 from "../../docs/Examples/Other/demo10.jsx";
 import demo11 from "../../docs/Examples/Other/demo11.jsx";
 import demo12 from "../../docs/Examples/Other/demo12.jsx";
 import demo13 from "../../docs/Examples/Other/demo13.jsx";
+import demo15 from "../../docs/Examples/Other/demo15.jsx";
 
 const expandEventArgTypes = {
   onExpandedRowsChange: {
@@ -495,5 +496,39 @@ export const Demo13 = {
     ...expandEventArgTypes,
   },
   render: (args) => React.createElement(demo13, args),
+};
+
+export const Demo15 = {
+  name: "API方法（scrollToRow等）",
+  args: {
+    align: "center",
+    selectMode: "multiple",
+    orderNumber: true,
+    onSelectChange: fn(),
+    ...createExpandEventArgs(),
+  },
+  argTypes: {
+    align: {
+      control: "select",
+      options: ["auto", "start", "center", "end"],
+      description: "scrollToRow / scrollToItem 滚动对齐方式",
+    },
+    selectMode: {
+      control: "select",
+      options: ["multiple", "single", "none"],
+      description: "行选择模式",
+    },
+    orderNumber: {
+      control: "boolean",
+      description: "是否显示序号列",
+    },
+    onSelectChange: {
+      control: false,
+      description: "选中行变化时触发",
+      table: { category: "Events" },
+    },
+    ...expandEventArgTypes,
+  },
+  render: (args) => React.createElement(demo15, args),
 };
 

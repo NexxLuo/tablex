@@ -424,16 +424,18 @@ class EditableTable extends React.Component {
         _data = cloneData(data);
       }
 
-      //perfCache显式开启时，数据引用未变化且逐行引用一致则跳过cloneData(JSON深拷贝)。
-      //受控模式下旧版每次渲染都会对全量数据做cloneData深拷贝，是大数据量下的主要性能瓶颈。
-      //行级引用比较(O(n)指针比较，行对象替换/新增/删除/重排均可检测)替代旧版内容指纹
-      //(O(n×列)字符串构建，实测5万行时单次重渲11ms+，高于其避免的深拷贝，得不偿失)。
-      //同一行对象内字段原地修改不可检测——但行级memo按行引用比较本就无法感知该场景的重渲，
-      //上层拦截无实际意义，需要原地修改数据的调用方应保持perfCache默认关闭
-      let dataChanged = !perfCache || prevState.rawData !== data;
-
-      if (!dataChanged) {
-        dataChanged = !rowsRefEqual(prevState.rawRows, data);
+      //非受控模式(dataControled !== true)：仅外部 data 引用变化时同步，
+      //避免父组件无关状态重渲时覆盖内部 filterData / addRows / insertData 等结果；
+      //受控模式(dataControled === true)：perfCache关闭时每次重渲同步，
+      //perfCache开启时按数组与逐行引用比较跳过重复同步
+      let dataChanged;
+      if (nextState.dataControled === true) {
+        dataChanged = !perfCache || prevState.rawData !== data;
+        if (!dataChanged) {
+          dataChanged = !rowsRefEqual(prevState.rawRows, data);
+        }
+      } else {
+        dataChanged = prevState.rawData !== data;
       }
 
       if (dataChanged) {
