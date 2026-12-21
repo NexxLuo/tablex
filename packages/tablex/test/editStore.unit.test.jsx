@@ -261,4 +261,41 @@ describe("EditStore 纯逻辑单元测试", () => {
       expect(res3.data.map(r => r.id)).toEqual(["a1", "a2", "a3"]);
     });
   });
+
+  describe("动态切换 rowKey 与缺失主键行防护", () => {
+    it("syncData 切换 rowKey 后按新主键索引并清理旧会话草稿", () => {
+      const store = new EditStore("acct_id");
+      const r1 = { acct_id: "a1", name: "科目1" };
+      const r2 = { acct_id: "a2", name: "科目2" };
+      store.syncData([r1, r2], "acct_id");
+      store.writeValues({ name: "科目1-草稿" }, r1, { dataControled: true });
+      expect(store.drafts.size).toBe(1);
+
+      const s1 = { req_id: "q1", code: "REQ_001" };
+      const s2 = { req_id: "q2", code: "REQ_002" };
+      const s3 = { req_id: "q3", code: "REQ_003" };
+      store.syncData([s1, s2, s3], "req_id");
+
+      expect(store.rowKey).toBe("req_id");
+      expect(store.drafts.size).toBe(0);
+      expect(store.changedKeys.size).toBe(0);
+      expect(store.getEffectiveRow(s1)).toBe(s1);
+      expect(store.getEffectiveRow(s2)).toBe(s2);
+      expect(store.getEffectiveRow(s3)).toBe(s3);
+    });
+
+    it("数据行缺少 rowKey 字段时 getEffectiveRow 返回原行对象，不因 undefined 键冲突全部指向末行", () => {
+      const store = new EditStore("id");
+      const r1 = { name: "第一行" };
+      const r2 = { name: "第二行" };
+      const r3 = { name: "第三行" };
+      store.syncData([r1, r2, r3], "id");
+
+      expect(store.getEffectiveRow(r1)).toBe(r1);
+      expect(store.getEffectiveRow(r2)).toBe(r2);
+      expect(store.getEffectiveRow(r3)).toBe(r3);
+      expect(store.getEffectiveRow(undefined)).toBeUndefined();
+      expect(store.getEffectiveRow(null)).toBeNull();
+    });
+  });
 });

@@ -246,7 +246,7 @@ class EditableTable extends React.Component {
         clearStaleDrafts: this.state.dataControled === true
       });
     } else if (this.editStore.rowKey !== this.state.rowKey) {
-      this.editStore.rowKey = this.state.rowKey;
+      this.editStore.syncData(this.state.data, this.state.rowKey);
     }
   }
 
@@ -322,6 +322,7 @@ class EditableTable extends React.Component {
 
       let nextState = {
         prevProps: nextProps,
+        rowKey: nextProps.rowKey,
         dataControled: nextProps.dataControled || false,
         readOnly: nextProps.readOnly,
         rawColumns: nextProps.columns || [],

@@ -615,5 +615,131 @@ describe("EditableTable 关键开关与生命周期回归测试", () => {
         expect(container.querySelectorAll(".tablex-table-row").length).toBe(3);
       });
     });
+
+    it("同一 Table 实例无 key 切换不同 rowKey/columns/dataSource 时每行正确渲染各自数据", async () => {
+      const cols1 = [
+        { title: "科目编码", dataIndex: "acct_code", width: 140 },
+        { title: "科目名称", dataIndex: "acct_name", width: 180 }
+      ];
+      const data1 = [
+        { form_template_acct_id: "acct-1", acct_code: "1001", acct_name: "科目1" },
+        { form_template_acct_id: "acct-2", acct_code: "1002", acct_name: "科目2" },
+        { form_template_acct_id: "acct-3", acct_code: "1003", acct_name: "科目3" }
+      ];
+
+      const cols2 = [
+        { title: "必录项编码", dataIndex: "required_code", width: 140 },
+        { title: "必录项名称", dataIndex: "required_name", width: 180 }
+      ];
+      const data2 = [
+        { form_template_required_acct_id: "req-1", required_code: "REQ_001", required_name: "必录1" },
+        { form_template_required_acct_id: "req-2", required_code: "REQ_002", required_name: "必录2" },
+        { form_template_required_acct_id: "req-3", required_code: "REQ_003", required_name: "必录3" }
+      ];
+
+      const cols3 = [
+        { title: "凭证编码", dataIndex: "vch_code", width: 140 },
+        { title: "凭证名称", dataIndex: "vch_name", width: 180 }
+      ];
+      const data3 = [
+        { form_template_vch_sort_id: "vch-1", vch_code: "VCH_001", vch_name: "凭证1" },
+        { form_template_vch_sort_id: "vch-2", vch_code: "VCH_002", vch_name: "凭证2" }
+      ];
+
+      function TabSwitchWrapper() {
+        const [tabKey, setTabKey] = React.useState(1);
+        return (
+          <div>
+            <button data-testid="tab-1" onClick={() => setTabKey(1)}>Tab1</button>
+            <button data-testid="tab-2" onClick={() => setTabKey(2)}>Tab2</button>
+            <button data-testid="tab-3" onClick={() => setTabKey(3)}>Tab3</button>
+            {tabKey === 1 ? (
+              <Table
+                orderNumber={false}
+                columns={cols1}
+                dataSource={data1}
+                rowKey="form_template_acct_id"
+                __testHeight={300}
+              />
+            ) : tabKey === 2 ? (
+              <Table
+                orderNumber={false}
+                columns={cols2}
+                dataSource={data2}
+                rowKey="form_template_required_acct_id"
+                __testHeight={300}
+              />
+            ) : (
+              <Table
+                orderNumber={false}
+                columns={cols3}
+                dataSource={data3}
+                rowKey="form_template_vch_sort_id"
+                __testHeight={300}
+              />
+            )}
+          </div>
+        );
+      }
+
+      const { container, getByTestId } = render(<TabSwitchWrapper />);
+
+      await waitFor(() => {
+        const rows = Array.from(container.querySelectorAll(".tablex-table-row"));
+        expect(rows.map(r => r.textContent)).toEqual([
+          "1001科目1",
+          "1002科目2",
+          "1003科目3"
+        ]);
+      });
+
+      // 切换到 Tab2（不同 rowKey/columns/dataSource，无 React key 复用实例）
+      fireEvent.click(getByTestId("tab-2"));
+      await waitFor(() => {
+        const rows = Array.from(container.querySelectorAll(".tablex-table-row"));
+        expect(rows.map(r => r.textContent)).toEqual([
+          "REQ_001必录1",
+          "REQ_002必录2",
+          "REQ_003必录3"
+        ]);
+      });
+
+      // 切换到 Tab3
+      fireEvent.click(getByTestId("tab-3"));
+      await waitFor(() => {
+        const rows = Array.from(container.querySelectorAll(".tablex-table-row"));
+        expect(rows.map(r => r.textContent)).toEqual([
+          "VCH_001凭证1",
+          "VCH_002凭证2"
+        ]);
+      });
+    });
+
+    it("dataSource 行缺少 rowKey 字段时每行仍按各自数据渲染，不重复显示末行", async () => {
+      const columns = [
+        { title: "名称", dataIndex: "name", width: 150 },
+        { title: "值", dataIndex: "val", width: 100 }
+      ];
+      const data = [
+        { name: "行A", val: "1" },
+        { name: "行B", val: "2" },
+        { name: "行C", val: "3" }
+      ];
+
+      const { container } = render(
+        <Table
+          orderNumber={false}
+          columns={columns}
+          dataSource={data}
+          rowKey="missing_id"
+          __testHeight={300}
+        />
+      );
+
+      await waitFor(() => {
+        const rows = Array.from(container.querySelectorAll(".tablex-table-row"));
+        expect(rows.map(r => r.textContent)).toEqual(["行A1", "行B2", "行C3"]);
+      });
+    });
   });
 });

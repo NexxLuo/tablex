@@ -117,7 +117,7 @@ class TreeGrid extends Component {
         isTree: isTree(nextData)
       };
 
-      if (data !== prevState.rawData) {
+      if (data !== prevState.rawData || rowKey !== prevState.rowKey) {
         let dataMap = {};
         let { treeProps, list } = getTreeProps(nextData, rowKey, function (d) {
           dataMap[d[rowKey]] = d;

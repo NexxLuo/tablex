@@ -126,7 +126,7 @@ export default class EditStore {
       const rk = this.rowKey;
       for (let i = 0; i < list.length; i++) {
         const r = list[i];
-        if (r && typeof r === "object") {
+        if (r && typeof r === "object" && r[rk] != null) {
           map.set(r[rk], r);
         }
       }
@@ -146,10 +146,18 @@ export default class EditStore {
    * 若某行的基线引用已变化或已被移除，自动清理该行的旧草稿，防止旧草稿覆盖外部新值。
    */
   syncData(data, rowKey, { clearStaleDrafts = false, notify = false } = {}) {
-    if (rowKey) {
-      this.rowKey = rowKey;
-    }
+    const nextRowKey = rowKey || this.rowKey;
+    const rowKeyChanged = nextRowKey !== this.rowKey;
+    this.rowKey = nextRowKey;
     const nextData = Array.isArray(data) ? data : [];
+    if (rowKeyChanged) {
+      this.drafts.clear();
+      this.changedKeys.clear();
+      this.insertedKeys.clear();
+      this.deletedRows.clear();
+      this.data = nextData;
+      return;
+    }
     if (clearStaleDrafts && this.drafts.size > 0 && nextData !== this.data) {
       const prevMap = this._ensureFlatCache().map;
       this.data = nextData;
@@ -184,6 +192,9 @@ export default class EditStore {
     if (rowOrKey === null || rowOrKey === undefined) return rowOrKey;
     const isObj = typeof rowOrKey === "object";
     const key = isObj ? rowOrKey[this.rowKey] : rowOrKey;
+    if (key === null || key === undefined) {
+      return isObj ? rowOrKey : null;
+    }
     if (this.drafts.has(key)) {
       return this.drafts.get(key);
     }
