@@ -1133,6 +1133,36 @@ class EditableTable extends React.Component {
 
       let renderFn = d.render;
 
+      // 供 actions.getColumns() 等外部展示/导出场景使用：
+      // 跳过编辑器(<EditorCell>)与校验器(<Validator>) JSX 包装，直接返回具体展示值
+      d.__displayRender = (value, row, index, extra) => {
+        const effectiveRow = this.editStore.getEffectiveRow(row) || row;
+        const effectiveValue =
+          effectiveRow !== row &&
+          d.dataIndex != null &&
+          effectiveRow &&
+          d.dataIndex in effectiveRow
+            ? effectiveRow[d.dataIndex]
+            : value;
+
+        let el = effectiveValue;
+        if (typeof renderFn === "function") {
+          el = renderFn(effectiveValue, effectiveRow, index, extra);
+        }
+
+        if (rowSpanStore[index]) {
+          let columnRowSpan = rowSpanStore[index][d.key];
+          if (typeof columnRowSpan === "number") {
+            return {
+              props: { rowSpan: columnRowSpan },
+              children: el
+            };
+          }
+        }
+
+        return el;
+      };
+
       d.render = (value, row, index, extra) => {
         //实时读取编辑状态，避免闭包捕获过期引用
         let _editKeys = this.state.editKeys || [];

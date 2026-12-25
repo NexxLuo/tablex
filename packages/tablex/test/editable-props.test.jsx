@@ -742,4 +742,157 @@ describe("EditableTable 关键开关与生命周期回归测试", () => {
       });
     });
   });
+
+  describe("actions.getColumns 纯展示 render 回归（导出场景）", () => {
+    it("编辑态下未配置 render 但配置了 editor 的列，actions.getColumns().render 返回具体数据值而非 JSX", async () => {
+      const actions = {};
+      const data = [
+        { id: "r1", name: "张三", status: 1, score: 95 },
+        { id: "r2", name: "李四", status: 0, score: 80 }
+      ];
+      const columns = [
+        {
+          key: "name",
+          dataIndex: "name",
+          title: "名称",
+          width: 150,
+          editor: (value, row, index, onChange) => (
+            <input
+              data-testid={`input-${row.id}`}
+              value={value == null ? "" : value}
+              onChange={e => onChange({ name: e.target.value })}
+            />
+          )
+        },
+        {
+          key: "status",
+          dataIndex: "status",
+          title: "状态",
+          width: 120,
+          render: val => (val === 1 ? "启用" : "停用"),
+          editor: (value, row, index, onChange) => (
+            <input
+              data-testid={`status-${row.id}`}
+              value={value == null ? "" : value}
+              onChange={e => onChange({ status: Number(e.target.value) })}
+            />
+          )
+        },
+        {
+          key: "group",
+          title: "分组列",
+          children: [
+            {
+              key: "score",
+              dataIndex: "score",
+              title: "分数",
+              width: 100,
+              editor: (value, row, index, onChange) => (
+                <input
+                  value={value == null ? "" : value}
+                  onChange={e => onChange({ score: Number(e.target.value) })}
+                />
+              )
+            }
+          ]
+        }
+      ];
+
+      const { getByTestId } = render(
+        <Table
+          rowKey="id"
+          editable={true}
+          editAll={true}
+          actions={actions}
+          data={data}
+          columns={columns}
+          __testHeight={300}
+        />
+      );
+
+      // 确认表格本身正常渲染编辑态 input
+      await waitFor(() => expect(getByTestId("input-r1").value).toBe("张三"));
+
+      const cols = actions.getColumns();
+      const nameCol = cols.find(c => c.key === "name");
+      const statusCol = cols.find(c => c.key === "status");
+      const scoreCol = cols.find(c => c.key === "group").children[0];
+
+      // 不应泄露内部辅助字段
+      expect("__displayRender" in nameCol).toBe(false);
+      expect("__displayRender" in statusCol).toBe(false);
+      expect("__displayRender" in scoreCol).toBe(false);
+
+      // 未配置 render 的列应直接返回具体数据值，而非 <EditorCell /> JSX
+      const nameVal = nameCol.render(data[0].name, data[0], 0);
+      expect(React.isValidElement(nameVal)).toBe(false);
+      expect(nameVal).toBe("张三");
+
+      // 多级表头叶子列同样直接返回具体数据值
+      const scoreVal = scoreCol.render(data[0].score, data[0], 0);
+      expect(React.isValidElement(scoreVal)).toBe(false);
+      expect(scoreVal).toBe(95);
+
+      // 配置了自定义 render 的列应执行外部 render 而非返回 <EditorCell />
+      const statusVal = statusCol.render(data[0].status, data[0], 0);
+      expect(React.isValidElement(statusVal)).toBe(false);
+      expect(statusVal).toBe("启用");
+    });
+
+    it("受控编辑草稿与校验状态下，actions.getColumns().render 仍返回最新数据值而非 Validator/EditorCell JSX", async () => {
+      const actions = {};
+      const data = [{ id: "r1", name: "原值" }];
+      const columns = [
+        {
+          key: "name",
+          dataIndex: "name",
+          title: "名称",
+          width: 150,
+          validator: val => ({
+            valid: val !== "非法",
+            message: "输入非法"
+          }),
+          editor: (value, row, index, onChange) => (
+            <input
+              data-testid="controlled-input"
+              value={value == null ? "" : value}
+              onChange={e => onChange({ name: e.target.value })}
+            />
+          )
+        }
+      ];
+
+      const { getByTestId } = render(
+        <Table
+          rowKey="id"
+          editable={true}
+          dataControled={true}
+          perfCache={true}
+          editAll={true}
+          actions={actions}
+          data={data}
+          columns={columns}
+          __testHeight={300}
+        />
+      );
+
+      const input = await waitFor(() => getByTestId("controlled-input"));
+      fireEvent.change(input, { target: { value: "非法" } });
+      await waitFor(() => expect(input.value).toBe("非法"));
+
+      // 触发校验，使 rowsAttribute 记录 valid: false
+      const valid = await actions.validateAll();
+      expect(valid).toBe(false);
+
+      // perfCache=true 下调用 actions.getColumns(false) 也不应污染表格渲染缓存
+      const cols = actions.getColumns(false);
+      const nameCol = cols.find(c => c.key === "name");
+      const exportedVal = nameCol.render(data[0].name, data[0], 0);
+      expect(React.isValidElement(exportedVal)).toBe(false);
+      expect(exportedVal).toBe("非法");
+
+      // 校验表格本身依然保持编辑器渲染，未被 getColumns 污染
+      expect(getByTestId("controlled-input").value).toBe("非法");
+    });
+  });
 });

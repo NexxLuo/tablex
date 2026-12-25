@@ -459,7 +459,7 @@ class Table extends React.Component {
       this.resetConfig();
     },
     getColumns: (includeHidden = true) => {
-      return this.formatColumns(includeHidden);
+      return this.formatColumns(includeHidden, { useDisplayRender: true });
     },
     matchColumnContentWidth: fn => {
       return this.matchColumnContentWidth(fn);
@@ -896,7 +896,8 @@ class Table extends React.Component {
     return columnDropMenu && hasOptions;
   };
 
-  formatColumns = (includeHidden = false) => {
+  formatColumns = (includeHidden = false, options = {}) => {
+    let useDisplayRender = options && options.useDisplayRender === true;
     let {
       columns,
       columnsConfig,
@@ -913,6 +914,7 @@ class Table extends React.Component {
     let _hasDropMenu = this.hasDropMenu();
     let _cache = this._formatColumnsCache;
     if (
+      !useDisplayRender &&
       this.props.perfCache === true &&
       _cache &&
       _cache.columns === columns &&
@@ -1092,6 +1094,13 @@ class Table extends React.Component {
         );
       };
 
+      if (useDisplayRender && typeof d.__displayRender === "function") {
+        d.render = d.__displayRender;
+      }
+      if ("__displayRender" in d) {
+        delete d.__displayRender;
+      }
+
       if (hasGroupColumn) {
         let isGroupedSummary = summaryTypes.findIndex(_d => _d.dataIndex === columnKey) > -1
         if (isGroupedSummary) {
@@ -1263,17 +1272,19 @@ class Table extends React.Component {
     }
     //
 
-    this._formatColumnsCache = {
-      columns,
-      columnsConfig,
-      sortedColumns,
-      sortable,
-      groupedColumnKey,
-      groupedColumnSummary: this.props.groupedColumnSummary,
-      includeHidden,
-      hasDropMenu: _hasDropMenu,
-      result: arr
-    };
+    if (!useDisplayRender) {
+      this._formatColumnsCache = {
+        columns,
+        columnsConfig,
+        sortedColumns,
+        sortable,
+        groupedColumnKey,
+        groupedColumnSummary: this.props.groupedColumnSummary,
+        includeHidden,
+        hasDropMenu: _hasDropMenu,
+        result: arr
+      };
+    }
 
     return arr;
   };
